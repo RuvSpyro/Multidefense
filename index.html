@@ -401,9 +401,13 @@ h1,h2,.stencil{
 
 .level-dots{
     display:flex;
+    flex-wrap:wrap;
     gap:4px;
+    max-width:300px;
     margin:4px 0
 }
+.dot.locked-dot{opacity:.18}
+.star-choice.locked,.consumable-card.locked{opacity:.48;filter:grayscale(.8)}
 
 .dot{
     width:10px;
@@ -1003,6 +1007,11 @@ body > .screen{
 
 
 .star-lawn-wrap{position:relative;display:flex;align-items:stretch;justify-content:center;gap:8px;width:100%;max-width:720px;margin:0 auto;}
+.sell-tower-mode-btn{position:absolute;z-index:12;top:8px;right:8px;width:38px;height:38px;min-width:38px;min-height:38px;padding:0;border-radius:50%;border:2px solid #ff5a5a;background:rgba(105,20,25,.92);color:#fff;font-size:28px;font-weight:900;line-height:30px;box-shadow:0 2px 9px #0009;cursor:pointer;display:grid;place-items:center;}
+.sell-tower-mode-btn:hover{background:#c52f3a;transform:scale(1.06)}
+.sell-tower-mode-btn.active{background:#f0444e;border-color:#ffd0d0;box-shadow:0 0 0 3px rgba(255,65,75,.22),0 0 16px rgba(255,45,55,.65)}
+.sell-tower-mode-btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
 .star-lane-rail{width:42px;min-width:42px;display:grid;grid-template-rows:repeat(5,1fr);gap:5px;align-items:stretch;}
 .star-lane-btn{box-sizing:border-box;width:40px;height:40px;min-width:40px;min-height:40px;aspect-ratio:1/1;justify-self:center;align-self:center;padding:0;border-radius:50%;border:2px solid var(--star-color,#d6a45b);background:color-mix(in srgb,var(--star-color,#d6a45b) 24%,#101610);color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 8px #0008;position:relative;}
 .star-lane-btn:disabled{opacity:.3;filter:grayscale(1);cursor:default;}
@@ -1213,7 +1222,7 @@ body > .screen{
         <p>Exchange surplus currency. In normal mode, exchanges deduct the currency spent.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="goldToCrystalsBtn" type="button">Exchange 1,000 Gold → 10 Crystals</button><button id="crystalsToGoldBtn" type="button">Exchange 10 Crystals → 1,000 Gold</button></div>
         <h3 style="margin-top:18px">Luck Crate</h3>
-        <p>Spend 100 Crystals to draw a random unit. New units are recruited; duplicates increase that unit's level. If it is already level 20, receive 500 Gold.</p>
+        <p>Spend 100 Crystals to unlock a random consumable or recruit a special Gacha tower. Duplicate consumables grant 150 Gold; duplicate towers upgrade them, with Gold compensation at the level cap.</p>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="rollGachaBtn" type="button">Open Luck Crate · 100 Crystals</button><strong id="gachaResult" aria-live="polite">Ready for a draw.</strong></div>
       </div>
     </div>
@@ -1263,6 +1272,7 @@ body > .screen{
       <span id="testArenaHint" style="font-size:.78rem;color:#c7d0c2">Click an enemy or wall on the field to select it.</span>
     </div>
     <div class="star-lawn-wrap">
+      <button id="sellTowerModeBtn" class="sell-tower-mode-btn" type="button" aria-pressed="false" title="Sell a tower">×</button>
       <div class="star-lane-rail" id="starLaneRail" aria-label="Ready Stars"></div>
       <canvas id="gameCanvas" width="640" height="450"></canvas>
       <div class="star-confirm" id="starConfirmPanel" hidden><button class="star-confirm-x" id="starConfirmClose" type="button" aria-label="Close">×</button><b id="starConfirmText">Use Star?</b><button class="star-confirm-yes" id="starConfirmYes" type="button">YES</button></div>
@@ -2275,28 +2285,62 @@ const STAR_ABILITY_DEFS={
  wind:{name:'Wind',symbol:'〰',color:'#A9C7D0',chapter:'Wind',desc:'The Wind Star.'},
  darkness:{name:'Darkness',symbol:'◈',color:'#625477',chapter:'Darkness',desc:'The Darkness Star.'}
 };
+
+// Stars unlock only after their matching chapter is fully cleared.
+const STAR_UNLOCK_CHAPTERS={
+ traitless:{mode:'vanilla',chapter:0}, fire:{mode:'vanilla',chapter:1},
+ electro:{mode:'vanilla',chapter:2}, frost:{mode:'vanilla',chapter:3},
+ earth:{mode:'vanilla',chapter:4}, poison:{mode:'malignant',chapter:1},
+ fear:{mode:'malignant',chapter:2}, wind:{mode:'malignant',chapter:3},
+ darkness:{mode:'malignant',chapter:4}
+};
+function chapterClearedForMode(mode,index){
+ const modeSave=saveMeta?.modes?.[mode];
+ if(!modeSave)return false;
+ const start=index*LEVELS_PER_CHAPTER+1;
+ return Array.from({length:LEVELS_PER_CHAPTER},(_,i)=>start+i).every(n=>(modeSave.completedLevels||[]).includes(n));
+}
+function isStarUnlocked(id){
+ const req=STAR_UNLOCK_CHAPTERS[id];
+ return !!req && chapterClearedForMode(req.mode,req.chapter);
+}
+function unlockedStarCount(){return V4_STAR_TYPES.filter(isStarUnlocked).length;}
+function isConsumableUnlocked(id){
+ return !!(save && save.consumableInventory && Number(save.consumableInventory[id]) > 0);
+}
+const CONSUMABLE_UNLOCK_LEVEL={
+ barricade:2, mine:4, edrink:6, healthef:8, airstrike:10,
+ extra_warriors:12, supply_drops:14, loan:16, energy_ball:18
+};
 function renderStarsCategory(){
  const wheel=document.getElementById('starWheel');
  const panel=document.getElementById('starDetailPanel');
  if(!wheel||!panel)return;
  wheel.querySelectorAll('.star-choice').forEach(el=>el.remove());
- const equipped=STAR_ABILITY_DEFS[save.starType]?save.starType:'traitless';
- if(!STAR_ABILITY_DEFS[selectedStarDetail])selectedStarDetail=equipped;
+ const unlockedEquipped=isStarUnlocked(save.starType)?save.starType:null;
+ if(!unlockedEquipped && unlockedStarCount()>0){
+  save.starType=V4_STAR_TYPES.find(isStarUnlocked)||'traitless';
+  persistSave();
+ }
+ const equipped=save.starType||'traitless';
+ if(!STAR_ABILITY_DEFS[selectedStarDetail])selectedStarDetail=V4_STAR_TYPES.find(isStarUnlocked)||'traitless';
  V4_STAR_TYPES.forEach((id,index)=>{
-  const d=STAR_ABILITY_DEFS[id],angle=(-90+index*40)*Math.PI/180,radius=137;
+  const d=STAR_ABILITY_DEFS[id],angle=(-90+index*40)*Math.PI/180,radius=137,unlocked=isStarUnlocked(id);
   const button=document.createElement('button');button.type='button';
-  button.className='star-choice'+(equipped===id?' selected':'')+(selectedStarDetail===id?' previewing':'');
+  button.className='star-choice'+(equipped===id?' selected':'')+(selectedStarDetail===id?' previewing':'')+(!unlocked?' locked':'');
   button.style.left=`calc(50% + ${Math.cos(angle)*radius}px)`;button.style.top=`calc(50% + ${Math.sin(angle)*radius}px)`;button.style.setProperty('--star-color',d.color);
-  button.setAttribute('aria-label',`Preview ${d.name} Star`);button.setAttribute('aria-pressed',String(selectedStarDetail===id));
-  button.innerHTML=`<span class="star-choice-symbol">${d.symbol}</span><span class="star-choice-name">${d.name}</span>`;
+  button.setAttribute('aria-label',unlocked?`Preview ${d.name} Star`:`${d.name} Star locked`);button.setAttribute('aria-pressed',String(selectedStarDetail===id));
+  button.innerHTML=`<span class="star-choice-symbol">${unlocked?d.symbol:'🔒'}</span><span class="star-choice-name">${d.name}</span>`;
   button.onclick=()=>{selectedStarDetail=id;renderStarsCategory();};
   wheel.appendChild(button);
  });
- const d=STAR_ABILITY_DEFS[selectedStarDetail];
+ const d=STAR_ABILITY_DEFS[selectedStarDetail],unlocked=isStarUnlocked(selectedStarDetail);
  const isEquipped=selectedStarDetail===equipped;
- panel.innerHTML=`<div class="stars-detail-head"><div class="stars-detail-icon" style="background:${d.color}">${d.symbol}</div><div><div class="stars-detail-name">${d.name} Star</div><div class="unit-detail-desc">${d.chapter}</div></div></div><div class="stars-detail-note">${d.desc}</div><div class="stars-detail-note">Abilities are not implemented yet.</div><button type="button" class="star-pick-btn" id="pickStarBtn" ${isEquipped?'disabled':''}>${isEquipped?'EQUIPPED':'PICK'}</button>`;
+ const req=STAR_UNLOCK_CHAPTERS[selectedStarDetail];
+ const chapterLabel=req.mode==='vanilla'?CAMPAIGNS.vanilla.chapters[req.chapter].name:CAMPAIGNS.malignant.chapters[req.chapter].name;
+ panel.innerHTML=`<div class="stars-detail-head"><div class="stars-detail-icon" style="background:${d.color}">${unlocked?d.symbol:'🔒'}</div><div><div class="stars-detail-name">${d.name} Star</div><div class="unit-detail-desc">${chapterLabel} · ${req.mode==='vanilla'?'Vanilla':'Malignant'}</div></div></div><div class="stars-detail-note">${d.desc}</div>${unlocked?'':'<div class="stars-detail-note">LOCKED — полностью пройди соответствующую главу, чтобы открыть эту звезду.</div>'}<button type="button" class="star-pick-btn" id="pickStarBtn" ${(!unlocked||isEquipped)?'disabled':''}>${!unlocked?'LOCKED':isEquipped?'EQUIPPED':'PICK'}</button>`;
  const pick=document.getElementById('pickStarBtn');
- if(pick)pick.onclick=()=>{if(!STAR_ABILITY_DEFS[selectedStarDetail])return;save.starType=selectedStarDetail;persistSave();renderStarsCategory();updateStarButton();updateGameHud();};
+ if(pick)pick.onclick=()=>{if(!isStarUnlocked(selectedStarDetail))return;save.starType=selectedStarDetail;persistSave();renderStarsCategory();updateStarButton();updateGameHud();};
 }
 
 function getBaseTowerKey(key){ return BASE_FORM_BY_ALT[key] || (key==='flamer'?'pricecutter':key); }
@@ -2407,7 +2451,7 @@ function renderSettingsScreen(){
     if(!el) return;
     const completed = save.completedLevels.length;
     const unlockStatus = TEST_MODE ? 'Test session / unlimited resources' : UNLOCK_ALL ? 'All open / max upgrades' : 'Off';
-    el.innerHTML = `<div>${activeModeName()} campaign: <b>${MAX_CAMPAIGN_LEVEL} playable levels</b> · Cleared: <b>${completed}</b> / ${MAX_CAMPAIGN_LEVEL}</div><div>Chapters fully cleared: <b>${completedChapterCount()} / ${CHAPTERS_PER_MODE}</b> · Unit level cap: <b>${getUnitUpgradeCap()}</b></div><div>Lives: <b>Removed for now; planned as a future passive upgrade.</b></div><div>Unlock mode: <b>${unlockStatus}</b></div><div>Units owned: <b>${save.ownedUnits.length}</b></div><div>Player wall: <b>${Math.min(10000, 1000 + (save.base.hp || 0) * 900).toLocaleString()} HP</b></div><div>Enemy base assault (all levels): <b>${saveMeta.activeMode === 'malignant' ? '12,000' : '10,000'} HP</b></div><div>Star ability: <b>${TEST_MODE || UNLOCK_ALL || save.completedLevels.includes(5) ? 'Unlocked' : 'Locked until Level 5'}</b> · Star damage: <b>${Math.round(starDamageValue())}% of base value</b></div><div>Progression: <b>${UNLOCK_ALL ? 'Debug: all content open' : TEST_MODE ? 'Test: isolated all-open session' : 'Standard: clear levels in order'}</b></div>`;
+    el.innerHTML = `<div>${activeModeName()} campaign: <b>${MAX_CAMPAIGN_LEVEL} playable levels</b> · Cleared: <b>${completed}</b> / ${MAX_CAMPAIGN_LEVEL}</div><div>Chapters fully cleared: <b>${completedChapterCount()} / ${CHAPTERS_PER_MODE}</b> · Unit level cap: <b>${getUnitUpgradeCap()}</b></div><div>Lives: <b>Removed for now; planned as a future passive upgrade.</b></div><div>Unlock mode: <b>${unlockStatus}</b></div><div>Units owned: <b>${save.ownedUnits.length}</b></div><div>Player wall: <b>${Math.min(10000, 1000 + (save.base.hp || 0) * 180).toLocaleString()} HP</b></div><div>Enemy base assault (all levels): <b>${saveMeta.activeMode === 'malignant' ? '12,000' : '10,000'} HP</b></div><div>Stars unlocked: <b>${unlockedStarCount()}/9</b> · Star damage: <b>${Math.round(starDamageValue())}% of base value</b></div><div>Progression: <b>${UNLOCK_ALL ? 'Debug: all content open' : TEST_MODE ? 'Test: isolated all-open session' : 'Standard: clear levels in order'}</b></div>`;
 }
 
 const BASE_UPGRADES = [
@@ -2415,147 +2459,96 @@ const BASE_UPGRADES = [
     {
         key:'hp',
         name:'Armor Plates',
-        desc:'Adds 900 max wall HP per level (unlocks after Level 5)',
-        max:10,
+        desc:'Adds 180 max wall HP per level. Up to +9,000 HP at level 50.',
+        max:50,
         costBase:250
     },
 
     {
         key:'deploy',
         name:'Rapid Deployment',
-        desc:'-15% placement cooldown per level',
-        max:5,
+        desc:'Reduces placement cooldown by 1.5% per level (up to 75%).',
+        max:50,
         costBase:100
     },
 
     {
         key:'killMoney',
         name:'Scavenging',
-        desc:'+15% kill reward per level',
-        max:5,
+        desc:'+1.5% Coins from kills per level (up to +75%).',
+        max:50,
         costBase:110
     },
 
     {
         key:'capacity',
         name:'Expanded Perimeter',
-        desc:'+2 tower capacity per level',
-        max:5,
+        desc:'+0.4 tower capacity per level (up to +20 capacity).',
+        max:50,
         costBase:140
     },
     {
         key:'starDamage',
         name:'Star Damage',
-        desc:'+20% Star damage per level. At level 5, Stars deal +100% damage.',
-        max:5,
+        desc:'+2% Star damage per level (up to +100%).',
+        max:50,
         costBase:160
     }
 
 ];
 
 
+function unlockedChaptersInMode(mode){
+ let count=1;
+ for(let i=1;i<CHAPTERS_PER_MODE;i++){
+  if(chapterClearedForMode(mode,i-1))count++;else break;
+ }
+ return count;
+}
+function totalUnlockedCampaignChapters(){
+ const vanillaCount=unlockedChaptersInMode('vanilla');
+ if(vanillaCount<CHAPTERS_PER_MODE || !chapterClearedForMode('vanilla',CHAPTERS_PER_MODE-1))return vanillaCount;
+ return Math.min(10,CHAPTERS_PER_MODE+unlockedChaptersInMode('malignant'));
+}
+function getBaseUpgradeCap(){return Math.min(50,totalUnlockedCampaignChapters()*5);}
+function baseUpgradeLevelCost(u,level){return Math.round(u.costBase*(1+Math.max(0,level)*0.025));}
+
 function baseUpgradeTreeTotalCost(){
-    return BASE_UPGRADES.reduce((sum,u)=>sum + u.costBase * (u.max * (u.max + 1) / 2), 0);
+    return BASE_UPGRADES.reduce((sum,u)=>sum + Array.from({length:u.max},(_,i)=>baseUpgradeLevelCost(u,i)).reduce((a,b)=>a+b,0), 0);
 }
 
 function baseUpgradeTreeSpent(){
     return BASE_UPGRADES.reduce((sum,u)=>{
         const level = Math.max(0, Math.min(u.max, Number(save.base[u.key]) || 0));
-        return sum + u.costBase * (level * (level + 1) / 2);
+        return sum + Array.from({length:level},(_,i)=>baseUpgradeLevelCost(u,i)).reduce((a,b)=>a+b,0);
     }, 0);
 }
 
 function renderBaseScreen(){
-
-    const w =
-        document.getElementById('upgradesWrap');
-
-    w.innerHTML = '';
-    const firstTierCost = BASE_UPGRADES.reduce((sum,u)=>sum + u.costBase, 0);
-    const totalUpgradeCost = baseUpgradeTreeTotalCost();
-    const investedUpgradeCost = baseUpgradeTreeSpent();
-    const economyInfo = document.createElement('div');
-    economyInfo.className = 'base-wall-stat base-economy-summary';
-    economyInfo.innerHTML = `<b>Upgrade Economy</b><div class="desc">All first-level upgrades: ${firstTierCost.toLocaleString()} Gold</div><div class="desc">Complete upgrade tree: ${totalUpgradeCost.toLocaleString()} Gold · Invested: ${investedUpgradeCost.toLocaleString()} · Remaining: ${(totalUpgradeCost - investedUpgradeCost).toLocaleString()} Gold</div>`;
-    w.appendChild(economyInfo);
-    const wallUnlocked = TEST_MODE || UNLOCK_ALL || save.completedLevels.includes(5);
-    const currentWallMax = Math.min(10000, 1000 + (save.base.hp || 0) * 900);
-    const wallInfo = document.createElement('div');
-    wallInfo.className = 'base-wall-stat';
-    wallInfo.innerHTML = `<b>Base Wall</b><div class="desc">Current battle wall: ${currentWallMax.toLocaleString()} max HP / 10,000 HP</div><div class="desc">${wallUnlocked ? 'Wall reinforcement unlocked.' : 'Complete Level 5 to unlock wall reinforcement.'}</div>`;
-    w.appendChild(wallInfo);
-
-    BASE_UPGRADES.forEach(u=>{
-
-        const lvl = save.base[u.key] || 0;
-
-        const cost =
-            u.costBase * (lvl + 1);
-
-        const maxed =
-            lvl >= u.max;
-        const locked = u.key === 'hp' && !wallUnlocked;
-
-        const row =
-            document.createElement('div');
-
-        row.className = 'upgrade-row';
-
-        row.innerHTML = `
-            <div>
-
-                <b>${u.name}</b>
-
-                <div class="desc">
-                    ${u.desc}
-                </div>
-
-                <div class="level-dots">
-                    ${
-                        Array.from(
-                            {length:u.max},
-                            (_,i)=>
-                                `<div class="dot ${
-                                    i < lvl ? 'filled' : ''
-                                }"></div>`
-                        ).join('')
-                    }
-                </div>
-
-            </div>
-
-            <button
-                class="upgrade-btn"
-                ${maxed || locked || (!TEST_MODE && save.gold < cost) ? 'disabled' : ''}
-            >
-                ${maxed ? 'MAX' : locked ? 'Locked' : cost + ' Gold'}
-            </button>
-        `;
-
-        if(!maxed && !locked){
-
-            row.querySelector('button').onclick = () => {
-
-                if(!TEST_MODE && save.gold < cost) return;
-
-                if(!TEST_MODE) save.gold -= cost;
-
-                save.base[u.key] = Math.min(u.max, (save.base[u.key] || 0) + 1);
-
-                persistSave();
-
-                renderBaseScreen();
-
-                refreshCurrencyHud();
-
-            };
-
-        }
-
-        w.appendChild(row);
-
-    });
-
+ const w=document.getElementById('upgradesWrap');
+ w.innerHTML='';
+ const chapterCount=totalUnlockedCampaignChapters(),upgradeCap=getBaseUpgradeCap();
+ const totalUpgradeCost=baseUpgradeTreeTotalCost(),investedUpgradeCost=baseUpgradeTreeSpent();
+ const economyInfo=document.createElement('div');
+ economyInfo.className='base-wall-stat base-economy-summary';
+ economyInfo.innerHTML=`<b>Base Upgrade Progress</b><div class="desc">Campaign chapters available: ${chapterCount}/10 · Each chapter adds 5 levels to every upgrade.</div><div class="desc">Current upgrade limit: ${upgradeCap}/50 · Complete more chapters to raise it.</div><div class="desc">Full 50-level tree: ${totalUpgradeCost.toLocaleString()} Gold · Invested: ${investedUpgradeCost.toLocaleString()} Gold.</div>`;
+ w.appendChild(economyInfo);
+ const currentWallMax=Math.min(10000,1000+(save.base.hp||0)*180);
+ const wallInfo=document.createElement('div');wallInfo.className='base-wall-stat';
+ wallInfo.innerHTML=`<b>Base Wall</b><div class="desc">Current battle wall: ${currentWallMax.toLocaleString()} max HP / 10,000 HP</div><div class="desc">Each Armor Plates level adds 180 HP.</div>`;
+ w.appendChild(wallInfo);
+ BASE_UPGRADES.forEach(u=>{
+  const lvl=Math.max(0,Number(save.base[u.key])||0),cost=baseUpgradeLevelCost(u,lvl);
+  const maxed=lvl>=u.max,chapterLimited=lvl>=upgradeCap;
+  const row=document.createElement('div');row.className='upgrade-row';
+  row.innerHTML=`<div><b>${u.name}</b><div class="desc">${u.desc}</div><div class="desc">Level ${lvl}/${upgradeCap} available · ${u.max} total</div><div class="level-dots">${Array.from({length:u.max},(_,i)=>`<div class="dot ${i<lvl?'filled':''} ${i>=upgradeCap?'locked-dot':''}"></div>`).join('')}</div></div><button class="upgrade-btn" ${maxed||chapterLimited||save.gold<cost?'disabled':''}>${maxed?'MAX':chapterLimited?'Chapter limit':cost.toLocaleString()+' Gold'}</button>`;
+  const btn=row.querySelector('button');
+  if(!maxed&&!chapterLimited){btn.onclick=()=>{
+   if(save.gold<cost)return;
+   save.gold-=cost;save.base[u.key]=Math.min(u.max,lvl+1);persistSave();renderBaseScreen();refreshCurrencyHud();
+  };}
+  w.appendChild(row);
+ });
 }
 
 
@@ -2628,17 +2621,34 @@ function setupEconomy(){
     if(roll) roll.onclick = () => {
         if(!TEST_MODE && save.gems < 100){ document.getElementById('gachaResult').textContent = 'Not enough Crystals.'; return; }
         if(!TEST_MODE) save.gems -= 100;
-        const pool = PLAYABLE_UNIT_KEYS;
-        const key = pool[Math.floor(Math.random()*pool.length)];
-        const d = UNIT_DEFS[key];
-        if(!save.ownedUnits.includes(key)){
-            save.ownedUnits.push(key);
-            save.unitLevels[key] = Math.max(1, save.unitLevels[key] || 1);
-            document.getElementById('gachaResult').textContent = `NEW UNIT: ${d.name}! Recruited.`;
+        const consumablePool = Object.values(V4_CONSUMABLES).map(d=>({type:'consumable',id:d.id,def:d}));
+        // Future special towers can join the crate by setting gacha:true in UNIT_DEFS.
+        // The current campaign roster remains unlocked through the Campaign Market.
+        const specialTowerPool = Object.values(UNIT_DEFS)
+            .filter(d=>d.gacha===true && !d.alt && !d.legacy && !d.key?.startsWith('grave'))
+            .map(d=>({type:'tower',id:d.key,def:d}));
+        const pool = [...consumablePool,...specialTowerPool];
+        if(!pool.length){document.getElementById('gachaResult').textContent='The crate has no rewards configured yet.';return;}
+        const reward = pool[Math.floor(Math.random()*pool.length)];
+        const d = reward.def;
+        if(reward.type==='consumable'){
+            save.consumableInventory = save.consumableInventory || {};
+            if(Number(save.consumableInventory[reward.id]) > 0){
+                save.gold += 150;
+                document.getElementById('gachaResult').textContent = `DUPLICATE: ${d.name}. +150 Gold compensation.`;
+            }else{
+                save.consumableInventory[reward.id] = 1;
+                document.getElementById('gachaResult').textContent = `NEW CONSUMABLE: ${d.name}! Unlocked.`;
+            }
+            if(typeof window.renderConsumablesCategory==='function')window.renderConsumablesCategory();
+        }else if(!save.ownedUnits.includes(reward.id)){
+            save.ownedUnits.push(reward.id);
+            save.unitLevels[reward.id] = Math.max(1, save.unitLevels[reward.id] || 1);
+            document.getElementById('gachaResult').textContent = `NEW GACHA TOWER: ${d.name}! Recruited.`;
         }else{
-            const level = save.unitLevels[key] || 1;
+            const level = save.unitLevels[reward.id] || 1;
             if(level < 20){
-                save.unitLevels[key] = level + 1;
+                save.unitLevels[reward.id] = level + 1;
                 document.getElementById('gachaResult').textContent = `DUPLICATE: ${d.name} upgraded to Lv. ${level+1}.`;
             }else{
                 save.gold += 500;
@@ -2663,6 +2673,38 @@ const CELL_W =
 
 const CELL_H =
     canvas.height / ROWS;
+
+function isSellableTower(t){
+    return !!(t && Number(t.costPaid)>0 && !t.consumableBarrier && !t.consumableBarricade && !t.castle && t.key!=='grave' && UNIT_DEFS[t.key]);
+}
+function setSellMode(active){
+    if(!game)return;
+    game.sellMode=!!active;
+    game.sellHoverCell=null;
+    if(game.sellMode){
+        game.selectedTowerKey=null;
+        game.pendingConsumable=null;
+        document.getElementById('gameMsg').textContent='SELL MODE: hover a tower to highlight its tile, then click it to sell for 70% of its paid cost.';
+    }else if(game.running){
+        document.getElementById('gameMsg').textContent='Sell mode closed.';
+    }
+    const b=document.getElementById('sellTowerModeBtn');
+    if(b){b.classList.toggle('active',game.sellMode);b.setAttribute('aria-pressed',String(game.sellMode));b.title=game.sellMode?'Exit sell mode':'Sell a tower';}
+    draw();
+}
+const sellTowerModeBtn=document.getElementById('sellTowerModeBtn');
+if(sellTowerModeBtn)sellTowerModeBtn.addEventListener('click',()=>{if(!game?.running)return;setSellMode(!game.sellMode);});
+canvas.addEventListener('pointermove',e=>{
+    if(!game?.sellMode)return;
+    const rect=canvas.getBoundingClientRect();
+    const x=(e.clientX-rect.left)*canvas.width/rect.width;
+    const y=(e.clientY-rect.top)*canvas.height/rect.height;
+    const col=Math.floor(x/CELL_W),row=Math.floor(y/CELL_H);
+    const tower=game.towers.find(t=>t.row===row&&t.col===col&&isSellableTower(t));
+    game.sellHoverCell=tower?{row,col}:null;
+    draw();
+});
+canvas.addEventListener('pointerleave',()=>{if(game?.sellMode){game.sellHoverCell=null;draw();}});
 
 
 const ENEMY_SPEED_SCALE = 17;
@@ -3137,6 +3179,10 @@ function startLevel(levelNumber){
     const levelChapter = Math.floor((levelNumber - 1) / LEVELS_PER_CHAPTER);
     if(!TEST_MODE && !UNLOCK_ALL && levelNumber > save.maxUnlockedLevel) return;
     if(!chapterUnlocked(levelChapter)) return;
+    if(!isStarUnlocked(save.starType) && unlockedStarCount()>0){
+        save.starType=V4_STAR_TYPES.find(isStarUnlocked)||'traitless';
+        persistSave();
+    }
     chapterIndex = levelChapter;
     save.chapterIndex = chapterIndex;
     persistSave();
@@ -3155,7 +3201,7 @@ function startLevel(levelNumber){
     const deployMult =
         Math.max(
             0.1,
-            1 - save.base.deploy * 0.15
+            1 - save.base.deploy * 0.015
         );
 
     game = {
@@ -3172,11 +3218,11 @@ function startLevel(levelNumber){
         coins:(TEST_MODE || UNLOCK_ALL) ? 999999999 : 150,
 
 
-        maxWallHp:Math.min(10000, 1000 + (save.base.hp || 0) * 900),
+        maxWallHp:Math.min(10000, 1000 + (save.base.hp || 0) * 180),
 
-        wallHp:Math.min(10000, 1000 + (save.base.hp || 0) * 900),
+        wallHp:Math.min(10000, 1000 + (save.base.hp || 0) * 180),
 
-        starUnlocked:TEST_MODE || UNLOCK_ALL || save.completedLevels.includes(5),
+        starUnlocked:TEST_MODE || UNLOCK_ALL || unlockedStarCount()>0,
 
         starLanes:Array(ROWS).fill(0),
 
@@ -3192,12 +3238,12 @@ function startLevel(levelNumber){
         trails:[],
 
         capacity:
-            TEST_MODE ? 999 : 10 + save.base.capacity * 2,
+            TEST_MODE ? 999 : 10 + save.base.capacity * 0.4,
 
         deployMult,
 
         killMoneyMult:
-            1 + save.base.killMoney * 0.15,
+            1 + save.base.killMoney * 0.015,
 
         waveIndex:0,
 
@@ -3246,11 +3292,16 @@ function startLevel(levelNumber){
         placeCooldown:{},
 
         selectedTowerKey:null,
+        sellMode:false,
+        sellHoverCell:null,
 
         running:true
 
     };
 
+
+    const sellBtn=document.getElementById('sellTowerModeBtn');
+    if(sellBtn){sellBtn.classList.remove('active');sellBtn.setAttribute('aria-pressed','false');sellBtn.title='Sell a tower';}
 
     document.getElementById('hud-level').textContent =
         ((levelNumber - 1) % LEVELS_PER_CHAPTER) + 1;
@@ -3471,7 +3522,7 @@ function updateStunMines(){if(!game?.stunMines)return;const now=performance.now(
     8 columns × 5 rows
 */
 
-function starDamageValue(){return 100*(1+0.20*Math.max(0,Math.min(5,Number(save.base?.starDamage)||0)));}
+function starDamageValue(){return 100*(1+0.02*Math.max(0,Math.min(50,Number(save.base?.starDamage)||0)));}
 function renderLaneStars(){
  const rail=document.getElementById('starLaneRail');if(!rail||!game)return;
  rail.innerHTML='';const d=STAR_ABILITY_DEFS[save.starType||'traitless']||STAR_ABILITY_DEFS.traitless;
@@ -3612,6 +3663,20 @@ canvas.addEventListener('click', function(e){
 
     // Clicking a Commander activates its capped, rate-limited active buff.
     const clickedTower=game.towers.find(t=>t.row===row && t.col===col);
+    if(game.sellMode){
+        if(!clickedTower || !isSellableTower(clickedTower)){
+            document.getElementById('gameMsg').textContent='Choose a tower highlighted in red to sell.';
+            return;
+        }
+        const index=game.towers.indexOf(clickedTower);
+        const refund=Math.max(0,Math.floor(Number(clickedTower.costPaid)*0.70));
+        const soldName=UNIT_DEFS[clickedTower.key]?.name||'Tower';
+        game.towers.splice(index,1);
+        game.coins+=refund;
+        setSellMode(false);
+        document.getElementById('gameMsg').textContent=`${soldName} sold · +${refund} Coins (70% refund).`;
+        updateGameHud();draw();return;
+    }
     if(game.pendingConsumable){const pending=game.pendingConsumable;if(pending.id==='tower_boost'){if(clickedTower){useConsumableAt(pending.id,row,col,clickedTower);return;}document.getElementById('gameMsg').textContent='Click one of your towers to apply the boost.';return;}if(pending.id==='barricade'&&clickedTower){document.getElementById('gameMsg').textContent='Choose an empty tile for the Barricade.';return;}useConsumableAt(pending.id,row,col);return;}
     if(clickedTower && (clickedTower.key==='firethrower' || clickedTower.key==='flamer')){
         const now=performance.now();
@@ -5681,6 +5746,19 @@ function draw(){
 
     }
 
+    if(game.sellMode && game.sellHoverCell){
+        const {row,col}=game.sellHoverCell;
+        ctx.save();
+        ctx.fillStyle='rgba(230,35,48,.34)';
+        ctx.fillRect(col*CELL_W+2,row*CELL_H+2,CELL_W-4,CELL_H-4);
+        ctx.strokeStyle='#ff343f';ctx.lineWidth=4;
+        ctx.strokeRect(col*CELL_W+3,row*CELL_H+3,CELL_W-6,CELL_H-6);
+        ctx.fillStyle='#fff';ctx.strokeStyle='#8f101b';ctx.lineWidth=3;
+        ctx.font='bold 25px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.strokeText('×',col*CELL_W+CELL_W/2,row*CELL_H+CELL_H/2);
+        ctx.fillText('×',col*CELL_W+CELL_W/2,row*CELL_H+CELL_H/2);
+        ctx.restore();
+    }
 
     (game.starDarkUntil||[]).forEach((until,lane)=>{
         if(until>performance.now()){
@@ -6222,6 +6300,7 @@ function winLevel(){
     updateStarButton();
 
 
+    const starsBeforeClear = unlockedStarCount();
     const firstClear = !save.completedLevels.includes(game.levelNumber);
     const rewardGold = levelFirstClearGold(game.levelNumber);
     const rewardGems = levelFirstClearGems(game.levelNumber);
@@ -6243,14 +6322,15 @@ function winLevel(){
 
 
     persistSave();
-    if(save.completedLevels.includes(5)){
+    const starJustUnlocked = unlockedStarCount()>starsBeforeClear;
+    if(unlockedStarCount()>0){
         game.starUnlocked = true;
     }
     updateStarButton();
 
 
     document.getElementById('gameMsg').textContent =
-        `Level cleared! +${gold} Gold${firstClear ? `, +${rewardGems} Crystals${game.levelNumber===5 ? ', Stars unlocked!' : ''}` : ' · Replay: no Crystals'}`;
+        `Level cleared! +${gold} Gold${firstClear ? `, +${rewardGems} Crystals${starJustUnlocked ? ', new Star unlocked!' : ''}` : ' · Replay: no Crystals'}`;
 
 
     document.getElementById(
@@ -6454,6 +6534,8 @@ function sanitizeConsumableLoadout(){
   const migrated=LEGACY_CONSUMABLE_FAMILY[id]||id;
   if(migrated!==id){id=migrated;save.loadoutConsumables[i]=id;changed=true;}
   if(!C[id]){save.loadoutConsumables[i]=null;save.loadoutForm[i]=0;changed=true;continue;}
+  save.consumableInventory=save.consumableInventory||{};
+  if(!(Number(save.consumableInventory[id])>0)){save.consumableInventory[id]=1;changed=true;}
   const family=consumableFamily(id);
   if(seen.has(family)){
    save.loadoutConsumables[i]=null;save.loadoutForm[i]=0;
@@ -6473,10 +6555,18 @@ function assignedConsumableSlot(id,except=-1){
 function renderConsumablesCategory(){
  sanitizeConsumableLoadout();
  const list=$('consumableList');list.innerHTML='';
- Object.values(C).forEach(d=>{
+ const ownedConsumables=Object.values(C).filter(d=>isConsumableUnlocked(d.id));
+ if(!ownedConsumables.length){
+  selectedConsumableDetail=null;
+  list.innerHTML='<div class="unit-detail-empty">No consumables acquired yet. Open a Gacha crate to unlock one.</div>';
+  $('consumableDetailPanel').innerHTML='<div class="unit-detail-empty">Consumables appear here after you obtain them from Gacha.</div>';
+  return;
+ }
+ if(!ownedConsumables.some(d=>d.id===selectedConsumableDetail))selectedConsumableDetail=ownedConsumables[0].id;
+ ownedConsumables.forEach(d=>{
   const chip=document.createElement('div');chip.className='unit-chip consumable-card'+(selectedConsumableDetail===d.id?' selected':'');
   const assignedAt=assignedConsumableSlot(d.id,selectedSlot);
-  chip.innerHTML=`<div class="tower-card-top"><div class="tower-avatar">${d.symbol}</div><div><div class="tower-card-name">${d.name}</div><div class="tower-card-role">${assignedAt>=0?'EQUIPPED · SLOT '+(assignedAt+1):'CONSUMABLE'}</div></div></div><div class="tower-card-cost">${d.cost||'—'} Coins</div>`;
+  chip.innerHTML=`<div class="tower-card-top"><div class="tower-avatar">${d.symbol}</div><div><div class="tower-card-name">${d.name}</div><div class="tower-card-role">${assignedAt>=0?'EQUIPPED · SLOT '+(assignedAt+1):'OWNED'}</div></div></div><div class="tower-card-cost">${d.cost||'—'} Coins</div>`;
   chip.onclick=()=>{selectedConsumableDetail=d.id;renderUnitsScreen();};list.appendChild(chip);
  });
  const d=C[selectedConsumableDetail],panel=$('consumableDetailPanel');if(!d)return;
@@ -6485,12 +6575,13 @@ function renderConsumablesCategory(){
  const currentAlt=selectedSlot!==null&&slotHasSame&&isAlt(selectedSlot);
  const v=currentAlt&&ALT[d.id]?ALT[d.id]:d;
  const allowed=selectedSlot!==null&&slotAllowsConsumable(selectedSlot);
- const canAssign=allowed&&assignedAt<0;
+ const unlocked=isConsumableUnlocked(d.id),canAssign=unlocked&&allowed&&assignedAt<0;
  panel.innerHTML=`<div class="unit-detail-head"><div class="unit-detail-avatar" style="background:#71383d">${v.symbol}</div><div><div class="unit-detail-name">${v.name}</div><div class="unit-detail-desc">${v.desc}</div></div></div>
  <div class="unit-detail-stats"><div class="unit-stat"><div class="unit-stat-label">Cost</div><div class="unit-stat-value">${v.cost||'—'} Coins</div></div><div class="unit-stat"><div class="unit-stat-label">Cooldown</div><div class="unit-stat-value">${v.cooldown}s</div></div><div class="unit-stat"><div class="unit-stat-label">Stats</div><div class="unit-stat-value">${v.stats||d.stats}</div></div></div>
  <div class="consumable-detail-actions"><button id="assignConsumableBtn" ${canAssign?'':'disabled'}>${assignedAt>=0?'Already assigned to slot '+(assignedAt+1):allowed?'Assign to slot '+(selectedSlot+1):'Choose slot 7–8 or upgraded universal slot 5–6'}</button></div>
  <p class="unit-detail-desc">Each consumable type can be assigned to only one slot. ALT is an alternate form of the same consumable, not a separate item.</p>`;
  $('assignConsumableBtn').onclick=()=>{
+  if(!isConsumableUnlocked(d.id))return;
   if(selectedSlot===null||!slotAllowsConsumable(selectedSlot))return;
   const duplicate=assignedConsumableSlot(d.id,selectedSlot);
   if(duplicate>=0){showSlotMessage(`${d.name} is already assigned to slot ${duplicate+1}.`);renderUnitsScreen();return;}
@@ -6660,7 +6751,7 @@ function renderUnifiedBattleCards(){
   };
  });
  for(let slot=4;slot<8;slot++){
-  const id=save.loadoutConsumables?.[slot];if(!id||!C[id]||!slotUnlocked(slot)||!slotAllowsConsumable(slot))continue;
+  const id=save.loadoutConsumables?.[slot];if(!id||!C[id]||!isConsumableUnlocked(id)||!slotUnlocked(slot)||!slotAllowsConsumable(slot))continue;
   const d=activeDef(id,slot);
   const b=document.createElement('button');b.type='button';b.className='tower-buy-btn consumable-battle-card';b.dataset.consumableSlot=String(slot);b.dataset.loadoutSlot=String(slot);
   b.style.gridColumn=String((slot%4)+1);b.style.gridRow=String(Math.floor(slot/4)+1);
