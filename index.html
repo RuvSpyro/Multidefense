@@ -1004,7 +1004,7 @@ body > .screen{
 
 .star-lawn-wrap{position:relative;display:flex;align-items:stretch;justify-content:center;gap:8px;width:100%;max-width:720px;margin:0 auto;}
 .star-lane-rail{width:42px;min-width:42px;display:grid;grid-template-rows:repeat(5,1fr);gap:5px;align-items:stretch;}
-.star-lane-btn{border-radius:50%;border:2px solid var(--star-color,#d6a45b);background:color-mix(in srgb,var(--star-color,#d6a45b) 24%,#101610);color:#fff;font-size:22px;cursor:pointer;min-height:40px;box-shadow:0 2px 8px #0008;position:relative;}
+.star-lane-btn{box-sizing:border-box;width:40px;height:40px;min-width:40px;min-height:40px;aspect-ratio:1/1;justify-self:center;align-self:center;padding:0;border-radius:50%;border:2px solid var(--star-color,#d6a45b);background:color-mix(in srgb,var(--star-color,#d6a45b) 24%,#101610);color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 8px #0008;position:relative;}
 .star-lane-btn:disabled{opacity:.3;filter:grayscale(1);cursor:default;}
 .star-lane-btn.used{opacity:.22;filter:grayscale(1);}
 .star-lane-btn.ready{box-shadow:0 0 12px var(--star-color);}
@@ -1012,7 +1012,7 @@ body > .screen{
 .star-confirm[hidden]{display:none;}
 .star-confirm-x{position:absolute;right:5px;top:4px;border:0;background:transparent;color:#fff;font-size:19px;cursor:pointer;}
 .star-confirm-yes{margin-top:9px;width:100%;padding:8px;border:1px solid #e8ce76;border-radius:6px;background:#b88b2d;color:#17130a;font-weight:900;cursor:pointer;}
-@media(max-width:700px){.star-lane-rail{width:34px;min-width:34px}.star-lane-btn{font-size:18px;min-height:34px}.star-lane-wrap{gap:4px}}
+@media(max-width:700px){.star-lane-rail{width:34px;min-width:34px}.star-lane-btn{width:30px;height:30px;min-width:30px;min-height:30px;font-size:18px}.star-lane-wrap{gap:4px}}
 
 </style>
 </head>
@@ -1027,7 +1027,7 @@ body > .screen{
         Hold the line. Upgrade your squad. Keep the dead outside the perimeter.
     </div>
 
-    <div id="testModeBanner" class="test-mode-note" style="display:none;text-align:center;max-width:560px">TEST SESSION — isolated save, unlimited resources and all levels unlocked. Normal progress is untouched.</div>
+    <div id="testModeBanner" class="test-mode-note" style="display:none;text-align:center;max-width:560px">Standard campaign progression is active.</div>
     <div class="currency-bar">
         <div>Mode: <span class="js-mode-name">VANILLA</span></div>
         <div>Gold: <span id="hud-gold">0</span></div>
@@ -1154,7 +1154,7 @@ body > .screen{
         <h3>Display Brightness</h3>
         <label for="brightnessSlider">Game brightness: <span id="brightnessValue">100%</span></label>
         <input id="brightnessSlider" type="range" min="55" max="130" value="100" style="width:100%;margin:12px 0 20px">
-        <h3>How to Play</h3><div id="settingsTestNote" class="test-mode-note" style="display:none">TEST MODE ACTIVE: implemented levels and units are unlocked; Coins and Crystals are unlimited.</div>
+        <h3>How to Play</h3><div id="settingsTestNote" class="test-mode-note" style="display:none"></div>
         <p>Choose a tower in Loadouts → Units and assign it to a tower slot.</p>
         <p>During a battle, select a squad card, then click an empty tile to deploy it. Enemies enter the field from the left side and move toward the far end.</p>
         <p>Complete Level 5 to unlock Stars. Choose one shared ability in Loadouts → Stars. The same ability applies to all five lane Stars; each lane can activate once per battle.</p>
@@ -1204,7 +1204,7 @@ body > .screen{
         <button type="button" class="shop-filter" data-shop-filter="available">Available</button>
         <button type="button" class="shop-filter" data-shop-filter="owned">Owned</button>
       </div>
-      <div id="shopTestNote" class="test-mode-note" style="display:none;text-align:center">TEST MODE: all units unlocked; unlimited Coins and Crystals.</div>
+      <div id="shopTestNote" class="test-mode-note" style="display:none;text-align:center"></div>
       <div class="shop-grid" id="shopGrid"></div>
     </div>
     <div id="gachaMarketPanel" style="display:none">
@@ -1358,13 +1358,10 @@ function canonicalUnitKey(key){
 }
 
 
-const QUERY = new URLSearchParams(location.search);
-const TEST_MODE = QUERY.get('test') === '1' || QUERY.get('test') === 'true' || QUERY.has('testmode');
-// Standard progression is the default. Debug sessions must be requested explicitly.
-// ?test=1 enables the isolated test save; ?unlock=1 enables a separate all-unlocked save.
-// ?normal=1 is retained as an explicit compatibility switch for standard progression.
-const FORCE_NORMAL = QUERY.get('normal') === '1' || QUERY.get('normal') === 'true';
-const UNLOCK_ALL = !TEST_MODE && !FORCE_NORMAL; // This separate build starts with all implemented content unlocked.
+// God mode / unlimited-resource modes are disabled in this release.
+// The campaign always uses standard progression; URL parameters cannot enable cheats.
+const TEST_MODE = false;
+const UNLOCK_ALL = false;
 const SAVE_VERSION = 4;
 const SAVE_KEY = TEST_MODE ? 'zombieOutpostSave_test' : UNLOCK_ALL ? 'zombieOutpostSave_unlocked' : 'zombieOutpostSave';
 const V2_BACKUP_KEY = 'zombieOutpostSave_v2_backup';
@@ -1852,13 +1849,13 @@ function updateModeUi(){
     if(settingsNote){
         settingsNote.style.display = sessionActive ? 'block' : 'none';
         settingsNote.textContent = TEST_MODE
-            ? 'TEST MODE ACTIVE: implemented levels and units are unlocked; Coins and Crystals are unlimited.'
+            ? ''
             : 'ALL-UNLOCKED VERSION: implemented levels and units are unlocked; tower upgrades are maxed; Coins and Crystals are unlimited.';
     }
     if(shopNote){
         shopNote.style.display = sessionActive ? 'block' : 'none';
         shopNote.textContent = TEST_MODE
-            ? 'TEST MODE: all units unlocked; unlimited Coins and Crystals.'
+            ? ''
             : 'ALL-UNLOCKED VERSION: all units unlocked; unlimited Coins and Crystals.';
     }
 }
@@ -3497,7 +3494,7 @@ function activateLaneStar(lane){
  const enemies=()=>game.enemies.filter(e=>e.hp>0&&e.row===lane);
  const hit=(e,m=1)=>applyDamage(e,{dmg:base*m,ignoreArmor:true,kind:'chapter-star'});
  if(type==='traitless'){
-  enemies().forEach(e=>hit(e,5));addEffect('star-explosion',lane,18,.8);
+  enemies().filter(e=>Math.floor(e.x/CELL_W)===0).forEach(e=>hit(e,5));addEffect('star-explosion',lane,18,.8);
  }else if(type==='fire'){
   enemies().forEach(e=>{hit(e);if(!hasEnemyTrait(e,'fire')){e.starBurnUntil=now+5000;e.starBurnNext=now+1000;e.starBurnDamage=base*.10;}});addEffect('star-fire',lane,canvas.width/2,1);
  }else if(type==='electro'){
@@ -3509,7 +3506,8 @@ function activateLaneStar(lane){
  }else if(type==='poison'){
   game.starPoisonJobs=game.starPoisonJobs||[];for(let i=0;i<12;i++)game.starPoisonJobs.push({lane,nextAt:now+i*90,damage:base*.10});
  }else if(type==='fear'){
-  for(let col=0;col<COLS;col++)game.starFearJobs.push({lane,col,nextAt:now+col*250});
+  addEffect('star-fear-sweep',lane,0,2.5);
+  for(let col=0;col<COLS;col++)game.starFearJobs.push({lane,col,nextAt:now+col*(2500/COLS)});
  }else if(type==='wind'){
   enemies().forEach(e=>{hit(e);e.starWindResistance=Math.max(e.starWindResistance||0,20);e.starWindSlowUntil=Number.MAX_SAFE_INTEGER;e.starWindBalloon=true;});addEffect('star-wind',lane,canvas.width/2,1);
  }else if(type==='darkness'){
@@ -5278,7 +5276,7 @@ if(en.coffeeUntil>now) s*=1.2;
 if(en.chillAuraUntil>now) s*=.72;
 if(en.slowUntil > now){ s *= (en.slowMultiplier || 0.5); }
 if((en.starFrostUntil||0)>now)s*=.8;
-if(en.starFearUntil>now||en.starDarkUntil>now){s*=2;en.moveDir=1;}else if(en.starReverseActive){en.moveDir=-1;en.starReverseActive=false;}
+if(en.starFearUntil>now||en.starDarkUntil>now){s*=3;en.moveDir=1;}else if(en.starReverseActive){en.moveDir=-1;en.starReverseActive=false;}
 const moveDir=en.moveDir??-1;
 if(en.type==='statue' && en.statueHit){en.speedMultiplier=0;en.blockedTower=en.statueTarget||null;return;}
 if(moveDir>0&&en.x>=canvas.width-30){en.x=canvas.width-30;en.moveDir=-1;}
@@ -6111,6 +6109,15 @@ ctx.fillText(
             ctx.fillStyle='rgba(210,166,100,.30)';ctx.fillRect(col*CELL_W,fx.row*CELL_H,CELL_W,CELL_H);
             ctx.strokeStyle='#e9c58d';ctx.lineWidth=3;ctx.strokeRect(col*CELL_W+3,fx.row*CELL_H+3,CELL_W-6,CELL_H-6);
             ctx.fillStyle='#f4d6a5';ctx.font='bold 19px Arial';ctx.fillText('◆',fx.x,y);
+        }else if(fx.type==='star-fear-sweep'){
+            const elapsed=Math.max(0,Math.min(1,1-(fx.until-performance.now())/2500));
+            const sweepX=elapsed*canvas.width;
+            const band=ctx.createLinearGradient(Math.max(0,sweepX-42),0,Math.min(canvas.width,sweepX+42),0);
+            band.addColorStop(0,'rgba(255,75,105,0)');band.addColorStop(.5,'rgba(255,75,105,.42)');band.addColorStop(1,'rgba(255,75,105,0)');
+            ctx.fillStyle=band;ctx.fillRect(Math.max(0,sweepX-42),fx.row*CELL_H,84,CELL_H);
+            ctx.strokeStyle='#ff7180';ctx.lineWidth=3;ctx.shadowColor='#ff526f';ctx.shadowBlur=18;
+            ctx.beginPath();ctx.moveTo(sweepX,fx.row*CELL_H+5);ctx.lineTo(sweepX,fx.row*CELL_H+CELL_H-5);ctx.stroke();
+            ctx.fillStyle='#ff9ba4';ctx.font='bold 19px Arial';ctx.fillText('‼',sweepX,fx.row*CELL_H+CELL_H/2);
         }else if(fx.type==='star-fear'){
             ctx.strokeStyle='#ff7180';ctx.lineWidth=3;ctx.beginPath();ctx.arc(fx.x,y,15,0,Math.PI*2);ctx.stroke();
             ctx.fillStyle='#ff9ba4';ctx.font='bold 19px Arial';ctx.fillText('‼',fx.x,y);
