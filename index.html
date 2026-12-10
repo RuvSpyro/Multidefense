@@ -1164,6 +1164,11 @@ body > .screen{
             <span class="icon">ⓘ</span>
             Credits
         </div>
+
+        <a class="lobby-btn feedback-btn" href="https://forms.gle/pQzQDdKXrvG1s6R97" target="_blank" rel="noopener noreferrer">
+            <span class="icon">✉</span>
+            Leave feedback
+        </a>
     </div>
 </div>
 
@@ -7040,6 +7045,16 @@ setInterval(()=>{if(game?.running){refreshConsumableCardStates();updateBankTick(
 })();
 </script>
 
+<style id="multidefense-feedback-button">
+.feedback-btn{
+ grid-column:1 / -1;
+ display:block;
+ color:inherit;
+ text-decoration:none;
+}
+.feedback-btn:focus-visible{outline:3px solid var(--hazard);outline-offset:3px}
+</style>
+
 <style id="unified-loadout-battle-cards">
 /* Battle shop: eight loadout positions in two rows, matching the loadout slot order. */
 .slots-row{grid-auto-flow:row;grid-template-columns:repeat(4,110px)}
@@ -7071,7 +7086,7 @@ setInterval(()=>{if(game?.running){refreshConsumableCardStates();updateBankTick(
 <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5faeffd6b3ff6f0',t:'MTc5NTU0OTc3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5faeffd6b3ff6f0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script id="multidefense-localization">
 (function(){
  const translations={
- 'Mode:':'Режим:','Gold:':'Монети:','Crystals:':'Кристали:','Play':'Грати','Loadouts':'Спорядження','Almanac':'Бестіарій','Base':'База','Black Market':'Чорний ринок','Settings':'Налаштування','Credits':'Автори',
+ 'Mode:':'Режим:','Gold:':'Монети:','Crystals:':'Кристали:','Leave feedback':'Залишити відгук','Play':'Грати','Loadouts':'Спорядження','Almanac':'Бестіарій','Base':'База','Black Market':'Чорний ринок','Settings':'Налаштування','Credits':'Автори',
  'Lobby':'Головне меню','← Lobby':'← Головне меню','← Chapters':'← Розділи','CAMPAIGN':'КАМПАНІЯ','Select Chapter':'Обрати розділ','CHAPTER 1':'РОЗДІЛ 1','ENEMY TEST ARENA':'АРЕНА ДЛЯ ТЕСТУВАННЯ ВОРОГІВ',
  'Units':'Вежі','Consumables':'Витратні предмети','Stars':'Зірки','1–4: towers only · 5–6: towers only, upgrade to universal · 7–8: consumables only':'1–4: лише вежі · 5–6: лише вежі, після покращення — універсальні · 7–8: лише витратні предмети',
  'Select a tower to inspect its stats.':'Оберіть вежу, щоб переглянути її характеристики.','Select a consumable to inspect its effect.':'Оберіть витратний предмет, щоб переглянути його дію.','Choose one of the nine chapter Stars.':'Оберіть одну з дев’яти зірок розділів.','Choose a chapter Star':'Оберіть зірку розділу',
