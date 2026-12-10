@@ -2,6 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Multidefense</title>
 
 <style>
@@ -1025,6 +1026,89 @@ body > .screen{
 .star-confirm-x{position:absolute;right:5px;top:4px;border:0;background:transparent;color:#fff;font-size:19px;cursor:pointer;}
 .star-confirm-yes{margin-top:9px;width:100%;padding:8px;border:1px solid #e8ce76;border-radius:6px;background:#b88b2d;color:#17130a;font-weight:900;cursor:pointer;}
 @media(max-width:700px){.star-lane-rail{width:34px;min-width:34px}.star-lane-btn{width:30px;height:30px;min-width:30px;min-height:30px;font-size:18px}.star-lane-wrap{gap:4px}}
+
+
+
+/* MOBILE LAYOUT — keeps the desktop layout unchanged */
+@media (max-width: 700px){
+  html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  body{
+    width:100%; min-width:0; padding:10px 8px calc(22px + env(safe-area-inset-bottom));
+    align-items:stretch; overflow-x:hidden;
+  }
+  .screen{width:100%;max-width:none;min-width:0}
+  #lobby h1{font-size:clamp(1.8rem,8vw,2.35rem);text-align:center}
+  .tagline{max-width:34rem;text-align:center;line-height:1.45;margin:0 auto 20px}
+  .currency-bar{width:100%;justify-content:center;flex-wrap:wrap;gap:8px 18px;margin-bottom:16px;padding:10px}
+  .lobby-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-width:100%}
+  .lobby-btn{min-height:68px;padding:14px 8px;font-size:.9rem}
+  .back-btn{min-height:42px;padding:9px 14px}
+  .level-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+  .level-cell{min-height:48px;padding:12px 0}
+  .game-hud{
+    width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;padding:9px;margin-bottom:8px;font-size:.78rem;
+  }
+  .game-hud > *{min-width:0;overflow-wrap:anywhere}
+  #exitBattleBtn{min-height:42px}
+  #enemyBaseHud{grid-column:1/-1}
+  .boss-hud{width:100%;max-width:none}
+  .prep-overlay{width:100%;padding:10px 12px;margin-bottom:8px}
+  .skip-btn{min-height:42px}
+  .star-lawn-wrap{width:100%;max-width:none;gap:3px;align-items:stretch}
+  .star-lane-rail{width:31px;min-width:31px;gap:3px}
+  .star-lane-btn{width:29px;height:29px;min-width:29px;min-height:29px;font-size:17px}
+  #gameCanvas{
+    display:block;width:calc(100% - 34px);max-width:none;height:auto;min-width:0;
+    touch-action:none; -webkit-user-select:none;user-select:none;
+  }
+  .sell-tower-mode-btn{width:42px;height:42px;min-width:42px;min-height:42px;font-size:29px}
+  .star-confirm{left:36px;max-width:calc(100% - 44px);min-width:0}
+  .battle-abilities{width:100%;max-width:none;gap:7px;margin:8px 0;align-items:stretch}
+  .battle-abilities > span{flex:1 1 100%;font-size:.82rem;line-height:1.35}
+  .battle-abilities button{min-height:44px}
+  #consumablesRow{display:flex;overflow-x:auto;flex-wrap:nowrap;padding:3px 1px 8px;max-width:100%;overscroll-behavior-x:contain}
+  #consumablesRow > *{flex:0 0 auto;min-height:48px}
+  .tower-shop-row{gap:7px;margin-top:8px;padding:4px 1px 10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+  .tower-shop-row .tower-buy-btn{flex:0 0 min(43vw,158px);width:min(43vw,158px);min-height:112px;padding:9px;font-size:.76rem;scroll-snap-align:start}
+  .msg-banner{font-size:.82rem;line-height:1.35;margin-top:8px}
+  .end-actions{width:100%;flex-wrap:wrap;gap:8px}
+  .end-actions button{flex:1 1 28%;min-height:44px;padding:10px 8px}
+  .wave-preview,.settings-card,.unit-detail-panel,.stars-detail{max-width:100%;}
+  .shop-tools{width:100%;}
+  .shop-tools > *{min-height:42px;max-width:100%;}
+  #shopSearch{width:100%;min-width:0!important}
+  .shop-grid{width:100%;justify-content:center}
+  .loadout-heading{width:100%}
+  .loadout-tabs{flex-wrap:wrap;gap:6px}
+  .loadout-tab{min-height:42px;flex:1 1 28%}
+  .slots-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%}
+  .slot{min-width:0;min-height:76px;padding:6px 3px;overflow-wrap:anywhere}
+  .unit-browser{width:100%;grid-template-columns:minmax(0,1fr)}
+  .unit-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .unit-chip{min-width:0;padding:8px 5px;overflow-wrap:anywhere}
+  .unit-detail-panel{min-height:120px}
+  .almanac-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .settings-card{width:100%;padding:12px}
+  .placement-control-setting select,.settings-card input,.settings-card button{max-width:100%;min-height:40px}
+  .wave-info-card,.enemy-modal-card{width:calc(100vw - 20px);max-width:none;max-height:88dvh;overflow:auto}
+  button,select,input{font-size:16px}
+}
+
+@media (max-width: 390px){
+  .lobby-grid{grid-template-columns:1fr}
+  .game-hud{font-size:.72rem;gap:5px;padding:7px}
+  .tower-shop-row .tower-buy-btn{flex-basis:46vw;width:46vw}
+  .slots-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .level-cell{font-size:.8rem}
+}
+
+@media (max-width: 900px) and (orientation:landscape){
+  body{padding:6px 8px 14px}
+  #gameCanvas{max-height:62vh;width:auto;max-width:calc(100% - 36px)}
+  .game-hud{grid-template-columns:repeat(4,minmax(0,1fr));font-size:.72rem;padding:6px}
+  .prep-overlay{padding:7px 12px}
+}
 
 </style>
 </head>
