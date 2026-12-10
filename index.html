@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uk">
 <head>
 <meta charset="UTF-8">
 <title>Multidefense</title>
@@ -949,6 +949,7 @@ h1,h2,.stencil{
 .boss-hud .boss-bar{height:8px;background:#111;border-radius:4px;margin-top:4px;overflow:hidden}
 .boss-hud .boss-fill{height:100%;background:linear-gradient(90deg,#9C3B34,#D9A62E);width:100%;transition:width .15s}
 .test-mode-note{text-align:center}
+#gameMsg[data-objective]:not(:empty)::before{content:attr(data-objective) ' · ';color:#78cfff;font-weight:900}
 
 .almanac-filters{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;max-width:980px;margin:0 auto 16px}
 .almanac-filter{background:var(--panel);border:1px solid var(--steel);color:var(--text);border-radius:5px;padding:7px 11px;font-size:.76rem;font-weight:700;cursor:pointer}
@@ -1011,6 +1012,8 @@ body > .screen{
 .sell-tower-mode-btn:hover{background:#c52f3a;transform:scale(1.06)}
 .sell-tower-mode-btn.active{background:#f0444e;border-color:#ffd0d0;box-shadow:0 0 0 3px rgba(255,65,75,.22),0 0 16px rgba(255,45,55,.65)}
 .sell-tower-mode-btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.sell-tower-mode-btn.pos-top-left{left:8px;right:auto;top:8px;bottom:auto}.sell-tower-mode-btn.pos-top-right{right:8px;left:auto;top:8px;bottom:auto}.sell-tower-mode-btn.pos-bottom-left{left:8px;right:auto;bottom:8px;top:auto}.sell-tower-mode-btn.pos-bottom-right{right:8px;left:auto;bottom:8px;top:auto}
+.placement-control-setting{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}.placement-control-setting select{background:var(--panel);color:var(--text);border:1px solid var(--steel);border-radius:5px;padding:7px}
 
 .star-lane-rail{width:42px;min-width:42px;display:grid;grid-template-rows:repeat(5,1fr);gap:5px;align-items:stretch;}
 .star-lane-btn{box-sizing:border-box;width:40px;height:40px;min-width:40px;min-height:40px;aspect-ratio:1/1;justify-self:center;align-self:center;padding:0;border-radius:50%;border:2px solid var(--star-color,#d6a45b);background:color-mix(in srgb,var(--star-color,#d6a45b) 24%,#101610);color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 8px #0008;position:relative;}
@@ -1160,12 +1163,17 @@ body > .screen{
     <button class="back-btn" data-go="lobby">← Lobby</button>
     <h2 class="stencil">SETTINGS</h2>
     <div class="settings-card">
+        <h3>Мова інтерфейсу</h3>
+        <div class="placement-control-setting"><label for="interfaceLanguage">Мова:</label><select id="interfaceLanguage"><option value="uk">Українська</option><option value="en">English</option></select></div>
         <h3>Display Brightness</h3>
         <label for="brightnessSlider">Game brightness: <span id="brightnessValue">100%</span></label>
         <input id="brightnessSlider" type="range" min="55" max="130" value="100" style="width:100%;margin:12px 0 20px">
+        <h3>Battle Controls</h3>
+        <div class="placement-control-setting"><label for="sellButtonPosition">Sell button position:</label><select id="sellButtonPosition"><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option></select></div>
+        <p>During battle, press 1–6 to select the tower in that loadout slot. Move the cursor over the field to preview the placement tile in blue.</p>
         <h3>How to Play</h3><div id="settingsTestNote" class="test-mode-note" style="display:none"></div>
         <p>Choose a tower in Loadouts → Units and assign it to a tower slot.</p>
-        <p>During a battle, select a squad card, then click an empty tile to deploy it. Enemies enter the field from the left side and move toward the far end.</p>
+        <p>During battle, select a squad card or press 1–6 for its loadout slot, then click an empty blue-highlighted tile to deploy it. Enemies enter from the left side. Levels 3 and 8 are time trials, levels 5 and 10 are Base Assault; all other levels are standard wave defense.</p>
         <p>Complete Level 5 to unlock Stars. Choose one shared ability in Loadouts → Stars. The same ability applies to all five lane Stars; each lane can activate once per battle.</p>
         <h3>Progress</h3>
         <div id="settingsProgress"></div>
@@ -1985,6 +1993,23 @@ document
     });
 
 
+
+function initBattleControlSettings(){
+ const select=document.getElementById('sellButtonPosition');
+ if(!select)return;
+ let saved='top-right';try{saved=localStorage.getItem('multidefense_sell_button_position')||'top-right';}catch(e){}
+ select.value=['top-right','top-left','bottom-right','bottom-left'].includes(saved)?saved:'top-right';
+ select.addEventListener('change',()=>{try{localStorage.setItem('multidefense_sell_button_position',select.value);}catch(e){};applySellButtonPosition();});
+ applySellButtonPosition();
+}
+function applySellButtonPosition(){
+ const b=document.getElementById('sellTowerModeBtn');if(!b)return;
+ let pos='top-right';try{pos=localStorage.getItem('multidefense_sell_button_position')||'top-right';}catch(e){}
+ b.classList.remove('pos-top-left','pos-top-right','pos-bottom-left','pos-bottom-right');
+ b.classList.add('pos-'+(['top-left','top-right','bottom-left','bottom-right'].includes(pos)?pos:'top-right'));
+}
+initBattleControlSettings();
+
 const CAMPAIGNS = {
     vanilla:{
         name:'VANILLA',
@@ -2493,6 +2518,13 @@ const BASE_UPGRADES = [
         desc:'+2% Star damage per level (up to +100%).',
         max:50,
         costBase:160
+    },
+    {
+        key:'sellRefund',
+        name:'Resale Contract',
+        desc:'Returns +2% of a tower’s paid cost per level when sold. Level 0 returns 0%; level 1 returns 2%; level 50 returns 100%.',
+        max:50,
+        costBase:180
     }
 
 ];
@@ -2534,9 +2566,11 @@ function renderBaseScreen(){
  economyInfo.innerHTML=`<b>Base Upgrade Progress</b><div class="desc">Campaign chapters available: ${chapterCount}/10 · Each chapter adds 5 levels to every upgrade.</div><div class="desc">Current upgrade limit: ${upgradeCap}/50 · Complete more chapters to raise it.</div><div class="desc">Full 50-level tree: ${totalUpgradeCost.toLocaleString()} Gold · Invested: ${investedUpgradeCost.toLocaleString()} Gold.</div>`;
  w.appendChild(economyInfo);
  const currentWallMax=Math.min(10000,1000+(save.base.hp||0)*180);
+ const resalePercent=Math.max(0,Math.min(100,(Number(save.base.sellRefund)||0)*2));
  const wallInfo=document.createElement('div');wallInfo.className='base-wall-stat';
  wallInfo.innerHTML=`<b>Base Wall</b><div class="desc">Current battle wall: ${currentWallMax.toLocaleString()} max HP / 10,000 HP</div><div class="desc">Each Armor Plates level adds 180 HP.</div>`;
  w.appendChild(wallInfo);
+ const resaleInfo=document.createElement('div');resaleInfo.className='base-wall-stat';resaleInfo.innerHTML=`<b>Resale Contract</b><div class="desc">Current tower resale return: ${resalePercent}% of its paid cost. Level 0 = 0%; each level adds 2%.</div>`;w.appendChild(resaleInfo);
  BASE_UPGRADES.forEach(u=>{
   const lvl=Math.max(0,Number(save.base[u.key])||0),cost=baseUpgradeLevelCost(u,lvl);
   const maxed=lvl>=u.max,chapterLimited=lvl>=upgradeCap;
@@ -2684,7 +2718,7 @@ function setSellMode(active){
     if(game.sellMode){
         game.selectedTowerKey=null;
         game.pendingConsumable=null;
-        document.getElementById('gameMsg').textContent='SELL MODE: hover a tower to highlight its tile, then click it to sell for 70% of its paid cost.';
+        document.getElementById('gameMsg').textContent=`SELL MODE: hover a tower to highlight its tile, then click it to sell. Current refund: ${Math.max(0,Math.min(100,(Number(save.base?.sellRefund)||0)*2))}%.`;
     }else if(game.running){
         document.getElementById('gameMsg').textContent='Sell mode closed.';
     }
@@ -2704,7 +2738,17 @@ canvas.addEventListener('pointermove',e=>{
     game.sellHoverCell=tower?{row,col}:null;
     draw();
 });
-canvas.addEventListener('pointerleave',()=>{if(game?.sellMode){game.sellHoverCell=null;draw();}});
+canvas.addEventListener('pointermove',e=>{
+    if(!game?.running || game.sellMode)return;
+    const rect=canvas.getBoundingClientRect();
+    const x=(e.clientX-rect.left)*canvas.width/rect.width;
+    const y=(e.clientY-rect.top)*canvas.height/rect.height;
+    const col=Math.floor(x/CELL_W),row=Math.floor(y/CELL_H);
+    const canPreview=!!game.selectedTowerKey || !!game.pendingConsumable;
+    game.placementHoverCell=canPreview && x>=0 && y>=0 && x<canvas.width && y<canvas.height && col>=0 && col<COLS && row>=0 && row<ROWS ? {row,col,occupied:game.towers.some(t=>t.row===row&&t.col===col)} : null;
+    draw();
+});
+canvas.addEventListener('pointerleave',()=>{if(game){game.sellHoverCell=null;game.placementHoverCell=null;draw();}});
 
 
 const ENEMY_SPEED_SCALE = 17;
@@ -3146,21 +3190,29 @@ function buildLevel(n){
         });
     });
 
-    // Base Assault continuously repeats this single mixed roster until the
-    // enemy base is destroyed or the timer expires. Combine the former waves
-    // so no level loses its original enemy variety when converted to this mode.
-    const assaultStructure = Array.from(combined.values());
-    if(!assaultStructure.length) assaultStructure.push({enemy:fallback,count:3,delay:1.5});
-    built.waves = [{
-        structure:assaultStructure,
-        cycles:1,
-        groupDelay:2,
-        cycleDelay:4,
-        nextWaveDelay:0
-    }];
-    built.baseAssault = true;
-    built.timeLimit = 180;
-    built.enemyBaseHp = isMalignant ? 12000 : 10000;
+    const localLevel = ((n - 1) % LEVELS_PER_CHAPTER) + 1;
+    const isAssaultLevel = localLevel === 5 || localLevel === 10;
+    if(isAssaultLevel){
+        // Every chapter has two Assault milestones: levels 5 and 10.
+        const assaultStructure = Array.from(combined.values());
+        if(!assaultStructure.length) assaultStructure.push({enemy:fallback,count:3,delay:1.5});
+        built.waves = [{structure:assaultStructure,cycles:1,groupDelay:2,cycleDelay:4,nextWaveDelay:0}];
+        built.baseAssault = true;
+        built.timeLimit = localLevel === 5 ? 150 : 180;
+        built.enemyBaseHp = isMalignant ? (localLevel === 5 ? 8500 : 12000) : (localLevel === 5 ? 7500 : 10000);
+        built.objectiveType = 'assault';
+    }else{
+        built.baseAssault = false;
+        delete built.timeLimit;
+        delete built.enemyBaseHp;
+        // Mix objective styles into ordinary wave levels without changing their wave composition.
+        if([3,8].includes(localLevel)){
+            built.objectiveType='timed';
+            built.objectiveTimeLimit=150 + chapter*5;
+        }else{
+            built.objectiveType='waves';
+        }
+    }
     return built;
 }
 
@@ -3210,6 +3262,11 @@ function startLevel(levelNumber){
 
         def,
         baseAssault:!!def.baseAssault,
+        objectiveType:def.objectiveType|| (def.baseAssault?'assault':'waves'),
+        objectiveTimeLeft:def.objectiveTimeLimit||0,
+        leaks:0,
+        maxLeaks:def.maxLeaks||0,
+        placementHoverCell:null,
         enemyBaseHp:def.enemyBaseHp || 0,
         enemyBaseMaxHp:def.enemyBaseHp || 0,
         assaultTimeLeft:def.timeLimit || 0,
@@ -3301,6 +3358,7 @@ function startLevel(levelNumber){
 
 
     const sellBtn=document.getElementById('sellTowerModeBtn');
+    applySellButtonPosition();
     if(sellBtn){sellBtn.classList.remove('active');sellBtn.setAttribute('aria-pressed','false');sellBtn.title='Sell a tower';}
 
     document.getElementById('hud-level').textContent =
@@ -3314,6 +3372,7 @@ function startLevel(levelNumber){
 
     document.getElementById('gameMsg').textContent =
         '';
+    document.getElementById('gameMsg').removeAttribute('data-objective');
 
     document.getElementById('prepOverlay').style.display =
         'block';
@@ -3433,6 +3492,33 @@ function renderTowerShop(){
         row.appendChild(b);
     });
 }
+
+
+document.addEventListener('keydown',e=>{
+    if(!game?.running || game.testArena || game.venomGame)return;
+    if(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(e.key>='1' && e.key<='6'){
+        const slot=Number(e.key)-1;
+        if(slot>=V4_TOWER_SLOT_COUNT || !slotUnlocked(slot))return;
+        const baseKey=save.loadout[slot];
+        const key=getSlotTowerKey(slot);
+        const def=UNIT_DEFS[key];
+        if(!baseKey || !def)return;
+        if(game.sellMode)setSellMode(false);
+        game.pendingConsumable=null;
+        if((game.placeCooldown[key]||0)>0 || game.coins<def.cost){
+            document.getElementById('gameMsg').textContent=(game.placeCooldown[key]||0)>0?'That tower is still recharging.':'Not enough Coins for this tower.';
+            return;
+        }
+        game.selectedTowerKey=key;
+        document.getElementById('gameMsg').textContent=`Selected ${def.name} (slot ${slot+1}). Click a blue-highlighted tile to deploy.`;
+        renderTowerShop();draw();
+    }else if(e.key==='Escape'){
+        if(game.sellMode)setSellMode(false);
+        else if(game.selectedTowerKey||game.pendingConsumable){game.selectedTowerKey=null;game.pendingConsumable=null;game.placementHoverCell=null;document.getElementById('gameMsg').textContent='Selection cleared.';renderTowerShop();draw();}
+    }
+});
 
 document.getElementById('enemyModalClose').onclick = closeEnemyInfo;
 
@@ -3669,12 +3755,13 @@ canvas.addEventListener('click', function(e){
             return;
         }
         const index=game.towers.indexOf(clickedTower);
-        const refund=Math.max(0,Math.floor(Number(clickedTower.costPaid)*0.70));
+        const refundRate=Math.max(0,Math.min(1,(Number(save.base?.sellRefund)||0)*0.02));
+        const refund=Math.max(0,Math.floor(Number(clickedTower.costPaid)*refundRate));
         const soldName=UNIT_DEFS[clickedTower.key]?.name||'Tower';
         game.towers.splice(index,1);
         game.coins+=refund;
         setSellMode(false);
-        document.getElementById('gameMsg').textContent=`${soldName} sold · +${refund} Coins (70% refund).`;
+        document.getElementById('gameMsg').textContent=`${soldName} sold · +${refund} Coins (${Math.round(refundRate*100)}% refund).`;
         updateGameHud();draw();return;
     }
     if(game.pendingConsumable){const pending=game.pendingConsumable;if(pending.id==='tower_boost'){if(clickedTower){useConsumableAt(pending.id,row,col,clickedTower);return;}document.getElementById('gameMsg').textContent='Click one of your towers to apply the boost.';return;}if(pending.id==='barricade'&&clickedTower){document.getElementById('gameMsg').textContent='Choose an empty tile for the Barricade.';return;}useConsumableAt(pending.id,row,col);return;}
@@ -3833,6 +3920,12 @@ citizenIndex:0
 function updateGameHud(){
 
     if(!game) return;
+    const objectiveHud=document.getElementById('gameMsg');
+    if(objectiveHud && game.running && !game.prepping){
+        if(game.objectiveType==='timed' && game.objectiveTimeLeft>0) objectiveHud.dataset.objective=`TIME TRIAL · ${Math.ceil(game.objectiveTimeLeft)}s`;
+        else if(game.objectiveType==='low_leaks') objectiveHud.dataset.objective=`MINIMAL LOSSES · ${game.leaks}/${game.maxLeaks} breaches`;
+        else delete objectiveHud.dataset.objective;
+    }
     const starHud=document.getElementById('hud-star-icon');
     if(starHud){const star=STAR_ABILITY_DEFS[save.starType||'traitless']||STAR_ABILITY_DEFS.traitless;starHud.textContent=star.symbol;starHud.style.background=star.color;starHud.style.borderColor=star.color;starHud.title=`${star.name} Star`;starHud.setAttribute('aria-label',`${star.name} Star`);}
 
@@ -5101,6 +5194,10 @@ function update(dt){
         return;
     }
 
+    if(game.objectiveType==='timed' && !game.prepping){
+        game.objectiveTimeLeft=Math.max(0,game.objectiveTimeLeft-dt);
+        if(game.objectiveTimeLeft<=0){document.getElementById('gameMsg').textContent='Time limit reached — objective failed.';loseLevel();return;}
+    }
     if(game.baseAssault && !game.prepping){
         game.assaultTimeLeft -= dt;
         if(game.enemyBaseHp <= 0){ winLevel(); return; }
@@ -5413,6 +5510,10 @@ game.enemies.forEach(en => {
     if(wallDef.fearExplode || wallDef.kamikaze){ en.hp=0; en.attackTimer=999; return; }
     revealEnemy(en);
     game.wallHp -= (en.damage ?? ZOMBIE_DEFS[en.type].damage);
+    if(game.objectiveType==='low_leaks' && !en.countedObjectiveLeak){
+        en.countedObjectiveLeak=true;game.leaks++;
+        if(game.leaks>game.maxLeaks){document.getElementById('gameMsg').textContent=`Too many breaches (${game.leaks}/${game.maxLeaks}) — objective failed.`;loseLevel();return;}
+    }
     en.attackTimer = 1;
     if(game.wallHp <= 0){
         game.wallHp = 0;
@@ -5757,6 +5858,16 @@ function draw(){
         ctx.font='bold 25px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
         ctx.strokeText('×',col*CELL_W+CELL_W/2,row*CELL_H+CELL_H/2);
         ctx.fillText('×',col*CELL_W+CELL_W/2,row*CELL_H+CELL_H/2);
+        ctx.restore();
+    }
+
+    if(!game.sellMode && game.placementHoverCell){
+        const {row,col,occupied}=game.placementHoverCell;
+        ctx.save();ctx.fillStyle=occupied?'rgba(100,170,220,.12)':'rgba(70,185,255,.25)';
+        ctx.fillRect(col*CELL_W+2,row*CELL_H+2,CELL_W-4,CELL_H-4);
+        ctx.strokeStyle=occupied?'rgba(120,190,235,.65)':'#63caff';ctx.lineWidth=3;
+        ctx.strokeRect(col*CELL_W+3,row*CELL_H+3,CELL_W-6,CELL_H-6);
+        if(!occupied){ctx.fillStyle='rgba(205,240,255,.9)';ctx.beginPath();ctx.arc(col*CELL_W+CELL_W/2,row*CELL_H+CELL_H/2,4,0,Math.PI*2);ctx.fill();}
         ctx.restore();
     }
 
@@ -6295,6 +6406,7 @@ function loop(now){
 function winLevel(){
 
     game.running = false;
+    document.getElementById('gameMsg')?.removeAttribute('data-objective');
     renderLaneStars();
     document.getElementById('startNextWaveBtn').style.display = 'none';
     updateStarButton();
@@ -6353,6 +6465,7 @@ function winLevel(){
 function loseLevel(){
 
     game.running = false;
+    document.getElementById('gameMsg')?.removeAttribute('data-objective');
     renderLaneStars();
     document.getElementById('startNextWaveBtn').style.display = 'none';
     updateStarButton();
@@ -6871,5 +6984,78 @@ setInterval(()=>{if(game?.running){refreshConsumableCardStates();updateBankTick(
 @media(max-width:560px){.tower-shop-row.loadout-card-grid{grid-template-columns:repeat(4,minmax(125px,1fr));max-width:100%;}}
 </style>
 
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5faeffd6b3ff6f0',t:'MTc5NTU0OTc3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5faeffd6b3ff6f0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5faeffd6b3ff6f0',t:'MTc5NTU0OTc3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5faeffd6b3ff6f0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script id="multidefense-localization">
+(function(){
+ const translations={
+ 'Mode:':'Режим:','Gold:':'Монети:','Crystals:':'Кристали:','Play':'Грати','Loadouts':'Спорядження','Almanac':'Бестіарій','Base':'База','Black Market':'Чорний ринок','Settings':'Налаштування','Credits':'Автори',
+ 'Lobby':'Головне меню','← Lobby':'← Головне меню','← Chapters':'← Розділи','CAMPAIGN':'КАМПАНІЯ','Select Chapter':'Обрати розділ','CHAPTER 1':'РОЗДІЛ 1','ENEMY TEST ARENA':'АРЕНА ДЛЯ ТЕСТУВАННЯ ВОРОГІВ',
+ 'Units':'Вежі','Consumables':'Витратні предмети','Stars':'Зірки','1–4: towers only · 5–6: towers only, upgrade to universal · 7–8: consumables only':'1–4: лише вежі · 5–6: лише вежі, після покращення — універсальні · 7–8: лише витратні предмети',
+ 'Select a tower to inspect its stats.':'Оберіть вежу, щоб переглянути її характеристики.','Select a consumable to inspect its effect.':'Оберіть витратний предмет, щоб переглянути його дію.','Choose one of the nine chapter Stars.':'Оберіть одну з дев’яти зірок розділів.','Choose a chapter Star':'Оберіть зірку розділу',
+ 'FIELD ALMANAC':'БЕСТІАРІЙ','Every known hostile, organized by category. Stats shown are base values before level multipliers.':'Усі відомі вороги, згруповані за категоріями. Показано базові характеристики без множників рівня.',
+ 'SETTINGS':'НАЛАШТУВАННЯ','Display Brightness':'Яскравість екрана','Game brightness:':'Яскравість гри:','Battle Controls':'Керування боєм','Sell button position:':'Розташування кнопки продажу:','Top right':'Праворуч угорі','Top left':'Ліворуч угорі','Bottom right':'Праворуч унизу','Bottom left':'Ліворуч унизу',
+ 'During battle, press 1–6 to select the tower in that loadout slot. Move the cursor over the field to preview the placement tile in blue.':'Під час бою натискайте 1–6, щоб обрати вежу з відповідного слота. Наведіть курсор на поле, щоб побачити блакитне підсвічування клітинки.',
+ 'How to Play':'Як грати','Choose a tower in Loadouts → Units and assign it to a tower slot.':'Оберіть вежу в меню «Спорядження → Вежі» та призначте її в слот.',
+ 'During battle, select a squad card or press 1–6 for its loadout slot, then click an empty blue-highlighted tile to deploy it. Enemies enter from the left side. Levels 3 and 8 are time trials, levels 5 and 10 are Base Assault; all other levels are standard wave defense.':'Під час бою оберіть картку загону або натисніть 1–6, а потім клацніть порожню підсвічену блакитним клітинку, щоб розмістити вежу. Вороги з’являються зліва. На рівнях 5 і 10 — штурм бази; на інших — звичайна оборона хвилями.',
+ 'Complete Level 5 to unlock Stars. Choose one shared ability in Loadouts → Stars. The same ability applies to all five lane Stars; each lane can activate once per battle.':'Пройдіть 5-й рівень, щоб відкрити зірки. Оберіть одну спільну здібність у меню «Спорядження → Зірки». Вона діє для всіх п’яти зірок на лініях; кожна зірка активується один раз за бій.',
+ 'Progress':'Прогрес','CREDITS':'АВТОРИ','A small lane-defense strategy game project.':'Невеликий стратегічний проєкт у жанрі захисту ліній.','Game design & development:':'Дизайн гри та розробка:','Project creator':'Автор проєкту','Prototype support:':'Допомога з прототипом:','All game text and interface are in English.':'Українська — основна мова інтерфейсу.',
+ 'BASE':'БАЗА','VANILLA':'КЛАСИЧНА','MALIGNANT':'ЗЛІСНА','Vanilla':'Класична','Malignant':'Злісна','Select':'Обрати','Locked':'Заблоковано','Unlocked':'Відкрито','Level':'Рівень','Cost':'Вартість','Damage':'Шкода','Range':'Радіус','Speed':'Швидкість','Reward':'Нагорода','Coins':'Монети','Crystals':'Кристали','Buy':'Купити','Upgrade':'Покращити','Owned':'Є у власності','Back':'Назад','Close':'Закрити','Cancel':'Скасувати','Confirm':'Підтвердити','Start':'Почати','Pause':'Пауза','Resume':'Продовжити','Victory':'Перемога','Defeat':'Поразка','Wave':'Хвиля','Time':'Час','Health':'Здоров’я','HP':'ЗД','Star Damage':'Шкода зірок','Armor Plates':'Бронепластини','Rapid Deployment':'Швидке розгортання','Scavenging':'Збір трофеїв','Resale Contract':'Повернення коштів','Expanded Perimeter':'Розширений периметр',
+ 'Standard campaign progression is active.':'Стандартний режим кампанії активний.','Off':'Вимкнено','Cleared:':'Пройдено:','Chapters fully cleared:':'Повністю пройдено розділів:','Units owned:':'Веж у власності:','Player wall:':'Міцність стіни гравця:','Stars unlocked:':'Відкрито зірок:', 'Progression:':'Прогресія:',
+ 'Hold the line. Upgrade your squad. Keep the dead outside the perimeter.':'Тримайте оборону. Покращуйте загін. Не дозволяйте мерцям прорвати периметр.',
+ 'Hold the old world together. Conventional dead, conventional guns, increasingly unconventional problems.':'Утримайте залишки старого світу. Звичайні мерці, звичайна зброя та дедалі незвичніші проблеми.',
+ 'The original outbreak of Traitless enemies. Chapter finale: Base Assault.':'Початок спалаху ворогів без особливих властивостей. Фінал розділу — штурм бази.',
+ 'Fire-element enemies, plus new Traitless threats such as Robber, Flamethrower and Fireman. Chapter finale: Base Assault.':'Вороги вогняної стихії та нові загрози без особливих властивостей: Грабіжник, Вогнеметник і Пожежник. Фінал розділу — штурм бази.',
+ 'Electrical enemies and shielded formations. Chapter finale: Base Assault.':'Електричні вороги та загони із захисними щитами. Фінал розділу — штурм бази.',
+ 'The evolved Adult outbreak, separate from every elemental strain.':'Еволюціонований спалах Дорослих, окремий від усіх стихійних різновидів.',
+ 'Poison-element Malignant, plus Adult-trait newcomers such as Thief, Kamikaze and Exterminator. Chapter finale: Base Assault.':'Отруйні Злісні вороги та нові супротивники з ознакою Дорослих: Злодій, Камікадзе й Знищувач. Фінал розділу — штурм бази.',
+ 'Fear-element Malignant break tower discipline. Chapter finale: Base Assault.':'Злісні вороги стихії Страху порушують дисципліну веж. Фінал розділу — штурм бази.',
+ 'Buy level-unlocked units with Gold or try your luck for a random unit.':'Купуйте вежі, відкриті за рівнями, за монети або випробуйте удачу, отримавши випадкову вежу.',
+ 'Exchange surplus currency. In normal mode, exchanges deduct the currency spent.':'Обмінюйте надлишок ресурсів. У звичайному режимі витрачена валюта списується.',
+ 'Spend 100 Crystals to unlock a random consumable or recruit a special Gacha tower. Duplicate consumables grant 150 Gold; duplicate towers upgrade them, with Gold compensation at the level cap.':'Витратьте 100 кристалів, щоб отримати випадковий витратний предмет або найняти особливу вежу з гачі. Повторний витратний предмет дає 150 монет; повторна вежа покращує її, а на максимальному рівні надає компенсацію монетами.',
+ 'Open Luck Crate · 100 Crystals':'Відкрити скриню удачі · 100 кристалів','Ready for a draw.':'Готово до відкриття.','Campaign Market':'Крамниця кампанії','All units':'Усі вежі','Available':'Доступно','Currency Exchange':'Обмін валют','Luck Crate':'Скриня удачі','Deposit account is inactive.':'Депозитний рахунок неактивний.','Deposit funds:':'Внести кошти:','Deposit':'Внести','Withdraw':'Зняти','Balance:':'Баланс:','Interest earned:':'Нараховані відсотки:','Waiting for the first deposit':'Очікування першого депозиту',
+ 'Exit Level':'Вийти з рівня','Difficulty:':'Складність:','Coins:':'Монети:','Wall HP:':'Міцність стіни:','Enemy Base:':'Ворожа база:','PREPARATION':'ПІДГОТОВКА','Start battle now':'Почати бій','Spawn Enemy':'Створити ворога','Amount':'Кількість','Damage / Heal':'Шкода / Лікування','Heal':'Лікувати','Explode':'Підірвати','Clear Enemies':'Прибрати ворогів','WALL':'СТІНА','Place Wall':'Встановити стіну','Clear Walls':'Прибрати стіни','Click an enemy or wall on the field to select it.':'Натисніть на ворога або стіну на полі, щоб вибрати її.','Use Star?':'Використати зірку?','YES':'ТАК','Start next wave now':'Почати наступну хвилю','Retry':'Повторити','Next':'Далі','To Levels':'До рівнів','Right-click a level to preview its waves before starting.':'Клацніть правою кнопкою на рівні, щоб переглянути хвилі перед початком.','Close ✕':'Закрити ✕',
+ 'WAVE DEFENSE':'ОБОРОНА ХВИЛЯМИ','TIME TRIAL':'ВИПРОБУВАННЯ НА ЧАС','MINIMAL LOSSES':'МІНІМАЛЬНІ ВТРАТИ','BASE ASSAULT':'ШТУРМ БАЗИ','Waves':'Хвилі','Time trial':'Випробування на час','Minimal losses':'Мінімальні втрати','Base Assault':'Штурм бази','Prepare your defenses. The assault begins when the countdown ends.':'Підготуйте оборону. Штурм почнеться після завершення відліку.','BASE ASSAULT — destroy the enemy base before the timer expires!':'ШТУРМ БАЗИ — знищіть ворожу базу до завершення часу!',
+ 'Rifleman':'Стрілець','Scavenger':'Збирач','Chill Mage':'Крижаний маг','Defender':'Захисник','Commander':'Командир','Sniper':'Снайпер','Health Generator':'Генератор здоров’я','Collector':'Колекціонер','Coward':'Боягуз','Bone Mage':'Кістяний маг','Fireman':'Пожежник','Robber':'Грабіжник','Flamethrower':'Вогнеметник','Fighter':'Боєць','Dancer':'Танцюрист','Armored':'Броньований','Scout':'Розвідник','Guardian':'Вартовий','Thief':'Злодій','Kamikaze':'Камікадзе','Exterminator':'Знищувач',
+ 'Vanilla':'Класична','Malignant':'Злісна','Traitless':'Без ознаки','Fire':'Вогонь','Electricity':'Електрика','Frost':'Мороз','Earth':'Земля','Poison':'Отрута','Fear':'Страх','Wind':'Вітер','Darkness':'Темрява',
+ 'Tower':'Вежа','Towers':'Вежі','Consumable':'Витратний предмет','Consumables':'Витратні предмети','Unit':'Боєць','Units':'Бійці','Chapter':'Розділ','Chapters':'Розділи','Level':'Рівень','Levels':'Рівні','Selected':'Обрано','Upgrade':'Покращити','Upgrades':'Покращення','Sell':'Продати','Purchase':'Придбати','Price':'Ціна','Reload':'Перезаряджання','Cooldown':'Перезарядка','Duration':'Тривалість','Effect':'Ефект','Description':'Опис','Stats':'Характеристики','Name':'Назва','Role':'Роль','Support':'Підтримка','Attack':'Атака','Defense':'Захист','Normal':'Звичайний','Easy':'Легкий','Medium':'Середній','Hard':'Важкий','Mini Boss':'Мінібос','Remaining':'Залишилося','Total':'Усього','Current':'Поточний','Best':'Найкращий','New':'Новий','Not enough Gold':'Недостатньо монет','Not enough Crystals':'Недостатньо кристалів'
+ };
+ const englishLabels={'Мова інтерфейсу':'Interface Language','Мова:':'Language:'};
+ const langKey='multidefense_language';
+ let lang='uk';
+ const originals=new WeakMap();
+ function translateText(text){
+   if(lang==='en'){let out=text;for(const k of Object.keys(englishLabels).sort((a,b)=>b.length-a.length)){if(out.includes(k))out=out.split(k).join(englishLabels[k]);}return out;}
+   const trimmed=text.trim();
+   if(translations[trimmed]) return text.replace(trimmed,translations[trimmed]);
+   let out=text;
+   const keys=Object.keys(translations).sort((a,b)=>b.length-a.length);
+   for(const k of keys){ if(k.length>3 && out.includes(k)) out=out.split(k).join(translations[k]); }
+   return out;
+ }
+ function walk(root){
+   if(!root)return;
+   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+   let n;while((n=walker.nextNode())){
+     if(!n.nodeValue.trim() || n.parentElement?.closest('script,style,code'))continue;
+     if(!originals.has(n)) originals.set(n,n.nodeValue);
+     const original=originals.get(n);n.nodeValue=lang==='uk'?translateText(original):original;
+   }
+   root.querySelectorAll?.('[placeholder],[title],[aria-label]').forEach(el=>{
+     for(const a of ['placeholder','title','aria-label']) if(el.hasAttribute(a)){
+       const key='data-i18n-original-'+a;
+       if(!el.hasAttribute(key))el.setAttribute(key,el.getAttribute(a));
+       const val=el.getAttribute(key);el.setAttribute(a,lang==='uk'?translateText(val):val);
+     }
+   });
+ }
+ function applyLanguage(next){lang=next==='en'?'en':'uk';document.documentElement.lang=lang;try{localStorage.setItem(langKey,lang)}catch(e){};walk(document.body);}
+ const observer=new MutationObserver(records=>{for(const r of records){for(const n of r.addedNodes||[])if(n.nodeType===1)walk(n);}});
+ function init(){
+   try{lang=localStorage.getItem(langKey)||'uk'}catch(e){lang='uk'}
+   const sel=document.getElementById('interfaceLanguage');if(sel){sel.value=lang;sel.addEventListener('change',()=>applyLanguage(sel.value));}
+   walk(document.body);observer.observe(document.body,{childList:true,subtree:true});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+</body>
 </html>
