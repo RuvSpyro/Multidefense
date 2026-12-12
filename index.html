@@ -1160,10 +1160,6 @@ body > .screen{
             <span class="icon">⚙</span>
             Settings
         </div>
-        <div class="lobby-btn" data-go="credits">
-            <span class="icon">ⓘ</span>
-            Credits
-        </div>
     </div>
 </div>
 
@@ -1261,18 +1257,14 @@ body > .screen{
         <p>Complete Level 5 to unlock Stars. Choose one shared ability in Loadouts → Stars. The same ability applies to all five lane Stars; each lane can activate once per battle.</p>
         <h3>Progress</h3>
         <div id="settingsProgress"></div>
-    </div>
-</div>
-
-<div class="screen" id="credits">
-    <button class="back-btn" data-go="lobby">← Lobby</button>
-    <h2 class="stencil">CREDITS</h2>
-    <div class="settings-card">
-        <h3>Multidefense</h3>
-        <p>A small lane-defense strategy game project.</p>
-        <p><b>Game design & development:</b> Project creator</p>
-        <p><b>Prototype support:</b> OpenAI ChatGPT</p>
-        <p>All game text and interface are in English.</p>
+        <h3>Save Data</h3>
+        <p>Your progress is saved in this browser. Export a backup to keep a separate copy.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button type="button" id="exportSaveBtn">Export Save</button>
+            <button type="button" id="importSaveBtn">Import Save</button>
+            <input type="file" id="importSaveFile" accept=".json,application/json" style="display:none">
+        </div>
+        <div id="saveDataStatus" role="status" aria-live="polite" style="margin-top:9px;font-size:.85rem;color:var(--text-dim)"></div>
     </div>
 </div>
 
@@ -1467,6 +1459,7 @@ const UNLOCK_ALL = false;
 const SAVE_VERSION = 4;
 const SAVE_KEY = TEST_MODE ? 'zombieOutpostSave_test' : UNLOCK_ALL ? 'zombieOutpostSave_unlocked' : 'zombieOutpostSave';
 const V2_BACKUP_KEY = 'zombieOutpostSave_v2_backup';
+const SAVE_BACKUP_KEY = 'zombieOutpostSave_backup_v1';
 const STARTER_UNITS = ['scavenger','rifleman','chill_mage','bowl'];
 const MODE_IDS = ['vanilla','malignant'];
 const CHAPTERS_PER_MODE = 5;
@@ -1726,7 +1719,7 @@ function migrateV2Save(s){
 }
 
 function normalizeSave(raw){
-    if(raw && (Number(raw.version) === 3 || Number(raw.version) === SAVE_VERSION) && raw.modes){
+    if(raw && Number(raw.version) >= 3 && raw.modes && typeof raw.modes === 'object'){
         return {
             ...raw,
             version:SAVE_VERSION,
@@ -1749,15 +1742,33 @@ function normalizeSave(raw){
 }
 
 function loadSave(){
+    const parseStored = raw => {
+        if(!raw) return null;
+        try{
+            const parsed = JSON.parse(raw);
+            if(!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+            const hasModeSave = parsed.modes && typeof parsed.modes === 'object';
+            const hasLegacySave = ['gold','gems','ownedUnits','maxUnlockedLevel','completedLevels'].some(key=>Object.prototype.hasOwnProperty.call(parsed,key));
+            return hasModeSave || hasLegacySave ? parsed : null;
+        }catch(_){ return null; }
+    };
     try{
         const raw = localStorage.getItem(SAVE_KEY);
-        if(!raw) return normalizeSave(null);
-        let parsed;
-        try{ parsed = JSON.parse(raw); }catch(_){ parsed = null; }
-        if((!parsed || !parsed.version) && SAVE_KEY === 'zombieOutpostSave'){
-            try{ localStorage.setItem(V2_BACKUP_KEY, raw); }catch(_){}
+        const parsed = parseStored(raw);
+        if(parsed){
+            if((!parsed.version) && SAVE_KEY === 'zombieOutpostSave'){
+                try{ localStorage.setItem(V2_BACKUP_KEY, raw); }catch(_){}
+            }
+            return normalizeSave(parsed);
         }
-        return normalizeSave(parsed);
+        // If the main save is missing or damaged, recover the last known good copy.
+        const backupRaw = localStorage.getItem(SAVE_BACKUP_KEY);
+        const backup = parseStored(backupRaw);
+        if(backup){
+            try{ localStorage.setItem(SAVE_KEY, backupRaw); }catch(_){}
+            return normalizeSave(backup);
+        }
+        return normalizeSave(null);
     }catch(e){
         return normalizeSave(null);
     }
@@ -1814,8 +1825,35 @@ if(UNLOCK_ALL){
 
 function persistSave(){
     saveMeta.modes[saveMeta.activeMode] = save;
-    localStorage.setItem(SAVE_KEY, JSON.stringify(saveMeta));
+    const serialized = JSON.stringify(saveMeta);
+    try{
+        // Keep the previous valid save as a recovery point before updating the main copy.
+        const current = localStorage.getItem(SAVE_KEY);
+        if(current){
+            try{
+                const parsedCurrent = JSON.parse(current);
+                if(parsedCurrent && typeof parsedCurrent === 'object' && !Array.isArray(parsedCurrent)){
+                    localStorage.setItem(SAVE_BACKUP_KEY, current);
+                }
+            }catch(_){}
+        }
+        localStorage.setItem(SAVE_KEY, serialized);
+        if(!localStorage.getItem(SAVE_BACKUP_KEY)) localStorage.setItem(SAVE_BACKUP_KEY, serialized);
+        window.__multidefenseSaveError = false;
+        return true;
+    }catch(e){
+        window.__multidefenseSaveError = true;
+        const status = document.getElementById('saveDataStatus');
+        if(status) status.textContent = 'Save failed: browser storage is unavailable or full.';
+        return false;
+    }
 }
+
+// Flush the current campaign data when the tab is hidden or closed.
+document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState === 'hidden') persistSave();
+});
+window.addEventListener('pagehide',()=>persistSave());
 
 function resetVanillaModeOnly(){
     const keys = ['zombieOutpostSave','zombieOutpostSave_unlocked','zombieOutpostSave_test','zombieOutpostSave_v2_backup','outpostBrightness'];
@@ -2063,7 +2101,6 @@ function showScreen(id){
     if(id === 'base') renderBaseScreen();
     if(id === 'shop') renderShopScreen();
     if(id === 'settings') renderSettingsScreen();
-    if(id === 'credits') renderCreditsScreen();
 
     refreshCurrencyHud();
 
@@ -2539,7 +2576,6 @@ function renderUnitDetail(key){
 
 
 
-function renderCreditsScreen(){ /* Static credits screen; intentionally separate from Settings. */ }
 function setupBrightnessControl(){
     const slider = document.getElementById('brightnessSlider');
     const value = document.getElementById('brightnessValue');
@@ -2555,12 +2591,65 @@ function setupBrightnessControl(){
     slider.addEventListener('input', apply); slider.dataset.bound = '1'; apply();
 }
 setupBrightnessControl();
+function setupSaveDataControls(){
+    const exportBtn=document.getElementById('exportSaveBtn');
+    const importBtn=document.getElementById('importSaveBtn');
+    const fileInput=document.getElementById('importSaveFile');
+    const status=document.getElementById('saveDataStatus');
+    if(exportBtn && !exportBtn.dataset.bound){
+        exportBtn.addEventListener('click',()=>{
+            try{
+                saveMeta.modes[saveMeta.activeMode]=save;
+                const payload={app:'Multidefense',version:SAVE_VERSION,exportedAt:new Date().toISOString(),save:saveMeta};
+                const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+                const url=URL.createObjectURL(blob);
+                const a=document.createElement('a');
+                a.href=url;
+                a.download=`multidefense-save-${new Date().toISOString().slice(0,10)}.json`;
+                document.body.appendChild(a);a.click();a.remove();
+                setTimeout(()=>URL.revokeObjectURL(url),1000);
+                if(status)status.textContent='Save backup exported.';
+            }catch(e){if(status)status.textContent='Could not export the save file.';}
+        });
+        exportBtn.dataset.bound='1';
+    }
+    if(importBtn && fileInput && !importBtn.dataset.bound){
+        importBtn.addEventListener('click',()=>fileInput.click());
+        fileInput.addEventListener('change',()=>{
+            const file=fileInput.files && fileInput.files[0];
+            if(!file)return;
+            const reader=new FileReader();
+            reader.onload=()=>{
+                try{
+                    const parsed=JSON.parse(String(reader.result||''));
+                    const incoming=parsed && parsed.app==='Multidefense' ? parsed.save : parsed;
+                    const hasModeSave=incoming && incoming.modes && typeof incoming.modes==='object';
+                    const hasLegacySave=incoming && ['gold','gems','ownedUnits','maxUnlockedLevel','completedLevels'].some(key=>Object.prototype.hasOwnProperty.call(incoming,key));
+                    if(!incoming || typeof incoming!=='object' || Array.isArray(incoming) || (!hasModeSave && !hasLegacySave))throw new Error('Invalid save');
+                    if(!window.confirm('Import this save? Your current progress will be replaced.'))return;
+                    saveMeta=normalizeSave(incoming);
+                    save=saveMeta.modes[saveMeta.activeMode];
+                    const ok=persistSave();
+                    refreshCurrencyHud();
+                    renderSettingsScreen();
+                    if(status)status.textContent=ok?'Save imported successfully.':'Import loaded, but browser storage could not be updated.';
+                }catch(e){if(status)status.textContent='Invalid or damaged save file.';}
+                finally{fileInput.value='';}
+            };
+            reader.onerror=()=>{if(status)status.textContent='Could not read that file.';fileInput.value='';};
+            reader.readAsText(file);
+        });
+        importBtn.dataset.bound='1';
+    }
+}
+
 function renderSettingsScreen(){
+    setupSaveDataControls();
     const el = document.getElementById('settingsProgress');
     if(!el) return;
     const completed = save.completedLevels.length;
     const unlockStatus = TEST_MODE ? 'Test session / unlimited resources' : UNLOCK_ALL ? 'All open / max upgrades' : 'Off';
-    el.innerHTML = `<div>${activeModeName()} campaign: <b>${MAX_CAMPAIGN_LEVEL} playable levels</b> · Cleared: <b>${completed}</b> / ${MAX_CAMPAIGN_LEVEL}</div><div>Chapters fully cleared: <b>${completedChapterCount()} / ${CHAPTERS_PER_MODE}</b> · Unit level cap: <b>${getUnitUpgradeCap()}</b></div><div>Lives: <b>Removed for now; planned as a future passive upgrade.</b></div><div>Unlock mode: <b>${unlockStatus}</b></div><div>Units owned: <b>${save.ownedUnits.length}</b></div><div>Player wall: <b>${Math.min(10000, 1000 + (save.base.hp || 0) * 180).toLocaleString()} HP</b></div><div>Enemy base assault (all levels): <b>${saveMeta.activeMode === 'malignant' ? '12,000' : '10,000'} HP</b></div><div>Stars unlocked: <b>${unlockedStarCount()}/9</b> · Star damage: <b>${Math.round(starDamageValue())}% of base value</b></div><div>Progression: <b>${UNLOCK_ALL ? 'Debug: all content open' : TEST_MODE ? 'Test: isolated all-open session' : 'Standard: clear levels in order'}</b></div>`;
+    el.innerHTML = `<div>${activeModeName()} campaign: <b>${MAX_CAMPAIGN_LEVEL} playable levels</b> · Cleared: <b>${completed}</b> / ${MAX_CAMPAIGN_LEVEL}</div><div>Chapters fully cleared: <b>${completedChapterCount()} / ${CHAPTERS_PER_MODE}</b> · Unit level cap: <b>${getUnitUpgradeCap()}</b></div><div>Unlock mode: <b>${unlockStatus}</b></div><div>Units owned: <b>${save.ownedUnits.length}</b></div><div>Player wall: <b>${Math.min(10000, 1000 + (save.base.hp || 0) * 180).toLocaleString()} HP</b></div><div>Enemy base assault (all levels): <b>${saveMeta.activeMode === 'malignant' ? '12,000' : '10,000'} HP</b></div><div>Stars unlocked: <b>${unlockedStarCount()}/9</b> · Star damage: <b>${Math.round(starDamageValue())}% of base value</b></div><div>Progression: <b>${UNLOCK_ALL ? 'Debug: all content open' : TEST_MODE ? 'Test: isolated all-open session' : 'Standard: clear levels in order'}</b></div>`;
 }
 
 const BASE_UPGRADES = [
@@ -7071,7 +7160,7 @@ setInterval(()=>{if(game?.running){refreshConsumableCardStates();updateBankTick(
 <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5faeffd6b3ff6f0',t:'MTc5NTU0OTc3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5faeffd6b3ff6f0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script id="multidefense-localization">
 (function(){
  const translations={
- 'Mode:':'Режим:','Gold:':'Монети:','Crystals:':'Кристали:','Play':'Грати','Loadouts':'Спорядження','Almanac':'Бестіарій','Base':'База','Black Market':'Чорний ринок','Settings':'Налаштування','Credits':'Автори',
+ 'Mode:':'Режим:','Gold:':'Монети:','Crystals:':'Кристали:','Play':'Грати','Loadouts':'Спорядження','Almanac':'Бестіарій','Base':'База','Black Market':'Чорний ринок','Settings':'Налаштування',
  'Lobby':'Головне меню','← Lobby':'← Головне меню','← Chapters':'← Розділи','CAMPAIGN':'КАМПАНІЯ','Select Chapter':'Обрати розділ','CHAPTER 1':'РОЗДІЛ 1','ENEMY TEST ARENA':'АРЕНА ДЛЯ ТЕСТУВАННЯ ВОРОГІВ',
  'Units':'Вежі','Consumables':'Витратні предмети','Stars':'Зірки','1–4: towers only · 5–6: towers only, upgrade to universal · 7–8: consumables only':'1–4: лише вежі · 5–6: лише вежі, після покращення — універсальні · 7–8: лише витратні предмети',
  'Select a tower to inspect its stats.':'Оберіть вежу, щоб переглянути її характеристики.','Select a consumable to inspect its effect.':'Оберіть витратний предмет, щоб переглянути його дію.','Choose one of the nine chapter Stars.':'Оберіть одну з дев’яти зірок розділів.','Choose a chapter Star':'Оберіть зірку розділу',
@@ -7081,7 +7170,7 @@ setInterval(()=>{if(game?.running){refreshConsumableCardStates();updateBankTick(
  'How to Play':'Як грати','Choose a tower in Loadouts → Units and assign it to a tower slot.':'Оберіть вежу в меню «Спорядження → Вежі» та призначте її в слот.',
  'During battle, select a squad card or press 1–6 for its loadout slot, then click an empty blue-highlighted tile to deploy it. Enemies enter from the left side. Levels 3 and 8 are time trials, levels 5 and 10 are Base Assault; all other levels are standard wave defense.':'Під час бою оберіть картку загону або натисніть 1–6, а потім клацніть порожню підсвічену блакитним клітинку, щоб розмістити вежу. Вороги з’являються зліва. На рівнях 5 і 10 — штурм бази; на інших — звичайна оборона хвилями.',
  'Complete Level 5 to unlock Stars. Choose one shared ability in Loadouts → Stars. The same ability applies to all five lane Stars; each lane can activate once per battle.':'Пройдіть 5-й рівень, щоб відкрити зірки. Оберіть одну спільну здібність у меню «Спорядження → Зірки». Вона діє для всіх п’яти зірок на лініях; кожна зірка активується один раз за бій.',
- 'Progress':'Прогрес','CREDITS':'АВТОРИ','A small lane-defense strategy game project.':'Невеликий стратегічний проєкт у жанрі захисту ліній.','Game design & development:':'Дизайн гри та розробка:','Project creator':'Автор проєкту','Prototype support:':'Допомога з прототипом:','All game text and interface are in English.':'Українська — основна мова інтерфейсу.',
+ 'Progress':'Прогрес','Save Data':'Збереження','Your progress is saved in this browser. Export a backup to keep a separate copy.':'Прогрес зберігається у цьому браузері. Експортуйте резервну копію, щоб мати окремий файл.','Export Save':'Експортувати збереження','Import Save':'Імпортувати збереження',
  'BASE':'БАЗА','VANILLA':'КЛАСИЧНА','MALIGNANT':'ЗЛІСНА','Vanilla':'Класична','Malignant':'Злісна','Select':'Обрати','Locked':'Заблоковано','Unlocked':'Відкрито','Level':'Рівень','Cost':'Вартість','Damage':'Шкода','Range':'Радіус','Speed':'Швидкість','Reward':'Нагорода','Coins':'Монети','Crystals':'Кристали','Buy':'Купити','Upgrade':'Покращити','Owned':'Є у власності','Back':'Назад','Close':'Закрити','Cancel':'Скасувати','Confirm':'Підтвердити','Start':'Почати','Pause':'Пауза','Resume':'Продовжити','Victory':'Перемога','Defeat':'Поразка','Wave':'Хвиля','Time':'Час','Health':'Здоров’я','HP':'ЗД','Star Damage':'Шкода зірок','Armor Plates':'Бронепластини','Rapid Deployment':'Швидке розгортання','Scavenging':'Збір трофеїв','Resale Contract':'Повернення коштів','Expanded Perimeter':'Розширений периметр',
  'Standard campaign progression is active.':'Стандартний режим кампанії активний.','Off':'Вимкнено','Cleared:':'Пройдено:','Chapters fully cleared:':'Повністю пройдено розділів:','Units owned:':'Веж у власності:','Player wall:':'Міцність стіни гравця:','Stars unlocked:':'Відкрито зірок:', 'Progression:':'Прогресія:',
  'Hold the line. Upgrade your squad. Keep the dead outside the perimeter.':'Тримайте оборону. Покращуйте загін. Не дозволяйте мерцям прорвати периметр.',
